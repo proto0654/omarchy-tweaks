@@ -128,3 +128,17 @@
      root.close()
      if (root.dock) root.dock.launchEntry(entry)
      else root.appLibrary.launch(entry.id, root.appLibrary.entryName(entry))
+@@ -194,7 +288,12 @@
+       id: card
+       width: root.cardWidth
+       height: root.cardHeight
+-      anchors.centerIn: parent
++      // Прибито к левому верхнему углу: фокус всегда на первой (самой
++      // частой) плитке в углу экрана, а не в центре.
++      anchors.top: parent.top
++      anchors.left: parent.left
++      anchors.topMargin: root.screenMargin
++      anchors.leftMargin: root.screenMargin
+       radius: Style.cornerRadius
+       color: Commons.Color.menu.background
+       borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, root.borderWidth)

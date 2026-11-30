@@ -37,6 +37,14 @@ else
   bad "в AppGrid.qml нет вызова orderByUsage в rebuild()"
 fi
 
+if [[ -f $CLONE_DIR/AppGrid.qml ]] \
+   && grep -A6 'id: card' $CLONE_DIR/AppGrid.qml | grep -q 'anchors.top: parent.top' \
+   && grep -A6 'id: card' $CLONE_DIR/AppGrid.qml | grep -q 'anchors.left: parent.left'; then
+  ok "карточка сетки прибита к левому верхнему углу (фокус на первой плитке в углу)"
+else
+  bad "карточка сетки не прибита к левому верхнему углу"
+fi
+
 if [[ -f $CLONE_DIR/Dock.qml ]] && grep -q 'stockConfigFile' $CLONE_DIR/Dock.qml \
    && grep -q 'root.shellConfig.dock' $CLONE_DIR/Dock.qml; then
   ok "Dock.qml: читает shell.json сам"
