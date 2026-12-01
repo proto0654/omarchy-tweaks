@@ -8,7 +8,7 @@
 каталог со своим `install.sh`/`verify.sh`, общие скрипты в корне прогоняют их
 все. Части независимы: можно поставить одну.
 
-Шесть частей:
+Семь частей:
 
 | Каталог | Задача | Что ставится |
 |---|---|---|
@@ -18,6 +18,7 @@
 | `devices/` | udev, keyd и документация по обеим устройствам | правило udev, шаблон keyd, docs |
 | `apps-by-usage/` | сетка «Приложения» в стартовом меню: сортировка по частоте запусков | клон плагина `omarchy.dock` + два патча |
 | `telegram-webview/` | мини-апки Telegram: убрать краш вебвью на Wayland+NVIDIA | systemd drop-in юнита Telegram + `environment.d` |
+| `voice-duck/` | пауза видео в Chrome (YouTube/VK) на время голосовой диктовки | `~/.local/bin/voice-duck`, user unit; переключатель в настройках Hermes |
 
 Всё написано на python3 (stdlib) и bash. Внешние зависимости: `hyprctl`
 (есть в Hyprland) и опционально `keyd`. В `/usr/share/omarchy/` ничего не
@@ -295,6 +296,37 @@ bash telegram-webview/verify.sh       # файлы, окружение живо�
   `https://archive.archlinux.org/packages/w/webkit2gtk-4.1/`.
 - `GDK_SCALE=1` в drop-in ставится потому, что у GTK в сессии `GDK_SCALE=2`, и
   иначе окно мини-апки открывается вдвое крупнее.
+
+## 6. voice-duck
+
+Задача: пока идёт голосовая диктовка, видео в Chrome (YouTube/VK) должно стоять на
+паузе, а после вставки текста — играть дальше.
+
+Главная ловушка: «идёт запись» нельзя определить по микрофону. CLI Hermes держит
+`InputStream` открытым между дублями, а любой захват (созвон, рекордер) тоже выглядит
+как диктовка. Поэтому держатель объявляет себя сам: `flock(LOCK_SH)` на
+`$XDG_RUNTIME_DIR/voice-duck.lock` на время диктовки — из STT-lease десктопа и из
+push-to-talk в CLI (патчи Hermes `0009`/`0010` в `hermes-local-patches`). Демон каждые
+120 мс пробует `LOCK_EX|LOCK_NB`; ядро снимает лок при смерти процесса, так что упавший
+гейтвей не оставит видео на паузе.
+
+superwhisper (opencode, T3, codex, любой терминал) читается из его control-сокета по
+белому списку фаз: `cancelled` на этой сборке залипает, и проверка «фаза ≠ idle»
+держала бы паузу вечно.
+
+MPRIS трогается только у Chrome и только при `Playing`+`CanPause`; пауза подтверждается
+повторным чтением статуса, запоминается `mpris:trackid`, и `Play` уходит лишь если тот
+же трек всё ещё на паузе.
+
+Переключатель — `voice.media_pause` в настройках Hermes (вкладка Voice), демон читает
+`~/.hermes/config.yaml` сам, перезапуск не нужен.
+
+```bash
+bash voice-duck/install.sh      # или ./install.sh --with-voice-duck
+voice-duck status
+voice-duck hold 5               # пауза/резюм без микрофона
+bash voice-duck/verify.sh
+```
 
 ## Скриншот-проверка (что должно быть видно)
 

@@ -24,6 +24,8 @@ usage() {
                    сетка «Приложения» отсортирована по частоте запусков
   --with-telegram  починить мини-апки Telegram на Wayland+NVIDIA: drop-in для
                    юнита Telegram + environment.d для прочих WebKitGTK-приложений
+  --with-voice-duck  ставить voice-duck: пауза видео в Chrome на время голосовой
+                   диктовки (бинарь + user unit; нужны патчи Hermes 0009/0010)
   --uninstall      удалить lang-auto и сниппет; системные файлы удаляются
                    только вместе с --with-udev/--with-keyd
   --dry-run        показать команды, ничего не менять
@@ -39,6 +41,7 @@ with_udev=false
 with_keyd=false
 with_apps=false
 with_telegram=false
+with_voice_duck=false
 uninstall=false
 
 while (($#)); do
@@ -64,6 +67,9 @@ while (($#)); do
       ;;
     --with-telegram)
       with_telegram=true
+      ;;
+    --with-voice-duck)
+      with_voice_duck=true
       ;;
     --uninstall)
       uninstall=true
@@ -134,6 +140,14 @@ if [[ ${uninstall} == true ]]; then
     run bash "${ROOT_DIR}/telegram-webview/install.sh" "${telegram_args[@]}"
   fi
 
+  if [[ ${with_voice_duck} == true ]]; then
+    duck_args=(--uninstall)
+    if [[ ${dry_run} == true ]]; then
+      duck_args+=(--dry-run)
+    fi
+    run bash "${ROOT_DIR}/voice-duck/install.sh" "${duck_args[@]}"
+  fi
+
   printf 'Готово\n'
   exit 0
 fi
@@ -187,6 +201,15 @@ if [[ ${with_telegram} == true ]]; then
     telegram_args+=(--dry-run)
   fi
   run bash "${ROOT_DIR}/telegram-webview/install.sh" "${telegram_args[@]}"
+fi
+
+if [[ ${with_voice_duck} == true ]]; then
+  printf 'Устанавливаю voice-duck\n'
+  duck_args=()
+  if [[ ${dry_run} == true ]]; then
+    duck_args+=(--dry-run)
+  fi
+  run bash "${ROOT_DIR}/voice-duck/install.sh" "${duck_args[@]}"
 fi
 
 printf '\nГотово. Проверка всего: bash %s/verify.sh\n' "${ROOT_DIR}"
