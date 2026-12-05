@@ -103,6 +103,18 @@ else
   echo "  manifest.json не найден — пропускаю"
 fi
 
+# `omarchy refresh shell` (и часть миграций `omarchy update`) переписывают
+# shell.json и могут выкинуть клон из plugins[], оставив каталог на месте.
+# Без этого шага сетка молча возвращается к стоковой — в том числе после ребута.
+say "включение клона в шелле"
+if omarchy-plugin-list --json 2>/dev/null | jq -e --arg id "$CLONE_ID" '.[] | select(.id == $id) | .enabled' >/dev/null 2>&1; then
+  echo "  уже включён"
+elif (( DRY_RUN )); then
+  echo "  + omarchy plugin enable $CLONE_ID"
+else
+  omarchy plugin enable "$CLONE_ID" >/dev/null 2>&1 || echo "  (включите вручную: omarchy plugin enable $CLONE_ID)"
+fi
+
 if (( NO_RESTART || DRY_RUN )); then
   say "готово (шелл не перезапускаю)"
 else
