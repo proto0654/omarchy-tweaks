@@ -45,6 +45,15 @@ else
   bad "карточка сетки не прибита к левому верхнему углу"
 fi
 
+if [[ -f $CLONE_DIR/AppGrid.qml ]] \
+   && grep -q 'PointerMoveGate' $CLONE_DIR/AppGrid.qml \
+   && grep -q 'pointerGate.moved(cell, event)' $CLONE_DIR/AppGrid.qml \
+   && ! grep -q 'onContainsMouseChanged: if (containsMouse' $CLONE_DIR/AppGrid.qml; then
+  ok "наведение без движения мыши не сбивает фокус с первой плитки"
+else
+  bad "нет защиты от наведения на открытии (фокус соскакивает с первой плитки)"
+fi
+
 if [[ -f $CLONE_DIR/Dock.qml ]] && grep -q 'stockConfigFile' $CLONE_DIR/Dock.qml \
    && grep -q 'root.shellConfig.dock' $CLONE_DIR/Dock.qml; then
   ok "Dock.qml: читает shell.json сам"

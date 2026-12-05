@@ -1,5 +1,5 @@
---- a/AppGrid.qml
-+++ b/AppGrid.qml
+--- a/AppGrid.qml	2026-12-05 20:35:57.837630179 +0300
++++ b/AppGrid.qml	2026-12-05 20:35:57.837630179 +0300
 @@ -1,5 +1,6 @@
  import QtQuick
  import Quickshell
@@ -7,7 +7,7 @@
  import Quickshell.Wayland
  import qs.Commons
  import qs.Commons as Commons
-@@ -29,6 +30,94 @@
+@@ -29,6 +30,104 @@
    property int selectedIndex: 0
    property var apps: []
  
@@ -99,18 +99,29 @@
 +
 +  Component.onCompleted: root.refreshAppUsage()
 +
++  // A pointer that merely rests over the card (after a reboot it lands in the
++  // middle of the screen, right on the grid) must not push the selection off
++  // the first cell. Same guard the stock Omarchy menu uses: drop the first
++  // hover sample, then accept only real movement.
++  PointerMoveGate {
++    id: pointerGate
++    referenceItem: grid
++    threshold: Style.space(4)
++  }
++
    readonly property int iconSize: Math.round(56 * Style.fontScale)
    readonly property int labelHeight: Math.ceil(labelMetrics.height) * 2
    readonly property int cellGutter: Style.spacing.sm
-@@ -53,6 +142,7 @@
+@@ -53,6 +152,8 @@
  
    function open() {
      root.selectedIndex = 0
++    pointerGate.reset()
 +    root.refreshAppUsage()
      if (root.appLibrary) root.appLibrary.refreshIcons()
      // The cells from last time are reused when nothing changed, so the grid
      // opens with its icons already drawn.
-@@ -123,6 +213,9 @@
+@@ -123,6 +224,9 @@
    function rebuild() {
      root.appsStale = false
      var rows = root.appLibrary ? root.appLibrary.sortedEntries(root.filterText) : []
@@ -120,7 +131,7 @@
      root.apps = rows.map(function(row) { return row.entry })
      root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, root.apps.length - 1))
      grid.positionViewAtBeginning()
-@@ -143,6 +236,7 @@
+@@ -143,6 +247,7 @@
    function launch(index) {
      var entry = root.apps[index]
      if (!entry || !root.appLibrary) return
@@ -128,7 +139,7 @@
      root.close()
      if (root.dock) root.dock.launchEntry(entry)
      else root.appLibrary.launch(entry.id, root.appLibrary.entryName(entry))
-@@ -194,7 +288,12 @@
+@@ -194,7 +299,12 @@
        id: card
        width: root.cardWidth
        height: root.cardHeight
@@ -142,3 +153,27 @@
        radius: Style.cornerRadius
        color: Commons.Color.menu.background
        borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, root.borderWidth)
+@@ -377,15 +487,19 @@
+                 acceptedButtons: Qt.LeftButton | Qt.RightButton
+                 // The grid would otherwise take a dragging press for a scroll.
+                 preventStealing: true
+-                onContainsMouseChanged: if (containsMouse && !root.dragging) root.selectedIndex = cell.index
++                // Hover never selects by itself: the grid opens focused on the
++                // first cell, and only pointer movement may move the cursor.
+                 onPressed: function(event) {
+                   cell.moved = false
+                   cell.pressPoint = Qt.point(event.x, event.y)
+                 }
+                 onPositionChanged: function(event) {
+-                  if (!(pressedButtons & Qt.LeftButton)) return
+-                  if (!cell.moved && Math.hypot(event.x - cell.pressPoint.x, event.y - cell.pressPoint.y) > Style.space(4)) cell.moved = true
+-                  if (cell.moved) root.dragTo(cell.modelData, cell.mapToItem(panel.contentItem, event.x, event.y))
++                  if (pressedButtons & Qt.LeftButton) {
++                    if (!cell.moved && Math.hypot(event.x - cell.pressPoint.x, event.y - cell.pressPoint.y) > Style.space(4)) cell.moved = true
++                    if (cell.moved) root.dragTo(cell.modelData, cell.mapToItem(panel.contentItem, event.x, event.y))
++                    return
++                  }
++                  if (!root.dragging && pointerGate.moved(cell, event)) root.selectedIndex = cell.index
+                 }
+                 onReleased: function(event) {
+                   if (root.dragging && event.button === Qt.LeftButton) root.dropDrag()
