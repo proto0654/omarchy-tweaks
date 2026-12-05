@@ -25,30 +25,22 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("split_horizontal", "вниз"),
         ("close_pane", "закрыть"),
         ("zoom", "зум"),
-        ("focus_pane_left", "фокус ←→↑↓"),
     ]),
     ("вкладки", [
         ("new_tab", "новая"),
         ("close_tab", "закрыть"),
         ("switch_tab", "1..9"),
-        ("previous_tab", "пред"),
-        ("next_tab", "след"),
     ]),
     ("воркспейсы", [
         ("new_workspace", "новый"),
         ("switch_workspace", "1..9"),
-        ("previous_workspace", "пред"),
-        ("next_workspace", "след"),
     ]),
     ("агенты", [
         ("focus_agent", "1..9"),
-        ("previous_agent", "пред"),
-        ("next_agent", "след"),
         ("toggle_sidebar", "сайдбар"),
     ]),
     ("herdr", [
         ("help", "справка"),
-        ("reload_config", "перечитать"),
     ]),
 ]
 
@@ -156,6 +148,22 @@ def agent_sections(prefix: str) -> list[tuple[str, list[tuple[str, str]]]]:
     ]
 
 
+SHELL_SECTION = ("шелл / текст", [
+    ("^←/^→", "по словам"),
+    ("^⌫", "удалить слово"),
+    ("^Del", "удалить вперёд"),
+    ("^Z", "отмена"),
+    ("M-Z", "приостановить"),
+    ("M-A", "строка → буфер"),
+    ("M-C", "хвост → буфер"),
+    ("M-X", "вырезать строку"),
+    ("^A/^E", "начало / конец"),
+    ("^U/^K", "до / после"),
+    ("^W", "слово назад"),
+    ("^C", "прерывание"),
+])
+
+
 def render(width: int, height: int) -> str:
     try:
         data = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
@@ -163,7 +171,7 @@ def render(width: int, height: int) -> str:
         return f" не читается {CONFIG}:\n {err}\n"
     keys = data.get("keys", {})
     prefix = human(first(keys.get("prefix")) or "ctrl+space", "")
-    sections = collect(keys, prefix) + agent_sections(prefix)
+    sections = collect(keys, prefix) + agent_sections(prefix) + [SHELL_SECTION]
     width = max(24, width)
 
     col = max((len(k) for _, rows in sections for k, _ in rows), default=4) + 2

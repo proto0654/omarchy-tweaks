@@ -16,7 +16,8 @@ usage() {
   apps-by-usage/verify.sh — клон дока, патчи и включённый плагин;
   telegram-webview/verify.sh — конфиги мини-апок Telegram и окружение живого клиента.
   voice-duck/verify.sh — тесты, юнит, живой status и Hermes-патчи паузы медиа;
-  herdr-keys/verify.sh — скрипт, карта клавиш из config.toml, попап-биндинг.
+  herdr-keys/verify.sh — скрипт, карта клавиш из config.toml, попап-биндинг;
+  text-keys/verify.sh — клавиши строки в bash: биндинги и тесты в pty.
 
 Параметры:
   --live      для devices дополнительно требовать uaccess-ACL;
@@ -64,6 +65,7 @@ run_part apps-by-usage
 run_part telegram-webview
 run_part voice-duck
 run_part herdr-keys
+run_part text-keys
 
 if [[ ${live} == true ]]; then
   run_part devices --live

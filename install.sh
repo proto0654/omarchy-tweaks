@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Установка omarchy-tweaks: lang-auto, сниппет switcher, файлы devices,
-# apps-by-usage (--with-apps), telegram-webview, voice-duck и herdr-keys.
+# apps-by-usage (--with-apps), telegram-webview, voice-duck, herdr-keys и text-keys.
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
@@ -28,6 +28,8 @@ usage() {
                    диктовки (бинарь + user unit; нужны патчи Hermes 0009/0010)
   --with-herdr-keys  ставить herdr-keys: карта горячих клавиш herdr на виду
                    (бинарь + строки для ~/.config/herdr/config.toml)
+  --with-text-keys   привычные клавиши в bash: Ctrl+←/→, Ctrl+Backspace,
+                   Ctrl+Z=undo, Alt+A/C/X для буфера обмена
   --uninstall      удалить lang-auto и сниппет; системные файлы удаляются
                    только вместе с --with-udev/--with-keyd
   --dry-run        показать команды, ничего не менять
@@ -45,6 +47,7 @@ with_apps=false
 with_telegram=false
 with_voice_duck=false
 with_herdr_keys=false
+with_text_keys=false
 uninstall=false
 
 while (($#)); do
@@ -76,6 +79,9 @@ while (($#)); do
       ;;
     --with-herdr-keys)
       with_herdr_keys=true
+      ;;
+    --with-text-keys)
+      with_text_keys=true
       ;;
     --uninstall)
       uninstall=true
@@ -144,6 +150,14 @@ if [[ ${uninstall} == true ]]; then
       telegram_args+=(--dry-run)
     fi
     run bash "${ROOT_DIR}/telegram-webview/install.sh" "${telegram_args[@]}"
+  fi
+
+  if [[ ${with_text_keys} == true ]]; then
+    text_args=(--uninstall)
+    if [[ ${dry_run} == true ]]; then
+      text_args+=(--dry-run)
+    fi
+    run bash "${ROOT_DIR}/text-keys/install.sh" "${text_args[@]}"
   fi
 
   if [[ ${with_herdr_keys} == true ]]; then
@@ -233,6 +247,15 @@ if [[ ${with_herdr_keys} == true ]]; then
     keys_args+=(--dry-run)
   fi
   run bash "${ROOT_DIR}/herdr-keys/install.sh" "${keys_args[@]}"
+fi
+
+if [[ ${with_text_keys} == true ]]; then
+  printf 'Устанавливаю text-keys\n'
+  text_args=()
+  if [[ ${dry_run} == true ]]; then
+    text_args+=(--dry-run)
+  fi
+  run bash "${ROOT_DIR}/text-keys/install.sh" "${text_args[@]}"
 fi
 
 printf '\nГотово. Проверка всего: bash %s/verify.sh\n' "${ROOT_DIR}"

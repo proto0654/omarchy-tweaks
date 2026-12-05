@@ -38,6 +38,21 @@ if [[ -f ${HERDR_CONFIG} ]]; then
     fail=1
   fi
   map="$(COLUMNS=40 LINES=60 "${ROOT_DIR}/herdr-keys" --once 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')"
+  # панель живёт в колонке 32x55: за высоту не вылезаем и подписи не режем
+  narrow="$(COLUMNS=32 LINES=55 "${ROOT_DIR}/herdr-keys" --once 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')"
+  lines=$(grep -c '' <<<"${narrow}")
+  if ((lines <= 55)); then
+    say "OK   карта влезает в 55 строк (${lines})"
+  else
+    say "FAIL карта занимает ${lines} строк при лимите 55"
+    fail=1
+  fi
+  if grep -q '…' <<<"${narrow}"; then
+    say "FAIL в колонке 32 знака подписи обрезаются (…) — укоротите текст"
+    fail=1
+  else
+    say "OK   подписи не обрезаются в 32 знаках"
+  fi
   for agent in codex hermes opencode; do
     if grep -qx " ${agent}" <<<"${map}"; then
       say "OK   секция ${agent} в карте"
@@ -46,6 +61,12 @@ if [[ -f ${HERDR_CONFIG} ]]; then
       fail=1
     fi
   done
+  if grep -q 'шелл / текст' <<<"${narrow}"; then
+    say "OK   секция «шелл / текст» в карте"
+  else
+    say "FAIL нет секции «шелл / текст»"
+    fail=1
+  fi
   for needle in "herdr-keys --once" "agent_panel_sort" "sidebar_width"; do
     if grep -q -- "${needle}" "${HERDR_CONFIG}"; then
       say "OK   в конфиге есть ${needle}"
