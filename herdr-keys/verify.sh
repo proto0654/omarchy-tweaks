@@ -67,6 +67,22 @@ if [[ -f ${HERDR_CONFIG} ]]; then
     say "FAIL нет секции «шелл / текст»"
     fail=1
   fi
+  # дубли в самой карте: заголовок один раз, разделы и пары (раздел, клавиша) уникальны
+  dup_headers=$(grep -c 'клавиши herdr' <<<"${narrow}")
+  if ((dup_headers == 1)); then
+    say "OK   заголовок карты один"
+  else
+    say "FAIL заголовок карты встречается ${dup_headers} раз — в панели стопка"
+    fail=1
+  fi
+  dup_rows=$(awk '/^ [^ ]/ { sect = $0; next } /^  / { print sect "|" $0 }' <<<"${narrow}" | sort | uniq -d)
+  if [[ -z ${dup_rows} ]]; then
+    say "OK   внутри разделов строки не дублируются"
+  else
+    say "FAIL дубли строк внутри раздела:"
+    printf '%s\n' "${dup_rows}"
+    fail=1
+  fi
   for needle in "herdr-keys --once" "agent_panel_sort" "sidebar_width"; do
     if grep -q -- "${needle}" "${HERDR_CONFIG}"; then
       say "OK   в конфиге есть ${needle}"
@@ -86,10 +102,19 @@ if command -v herdr >/dev/null 2>&1; then
     fail=1
   fi
   if pgrep -x herdr >/dev/null 2>&1; then
-    if herdr pane list 2>/dev/null | grep -q '"label":"keys"'; then
-      say "OK   панель keys висит в живой сессии"
+    live=false
+    for pane in $(herdr pane list 2>/dev/null |
+      /usr/bin/python3 -c 'import json,sys; [print(p["pane_id"]) for p in json.load(sys.stdin)["result"]["panes"]]' 2>/dev/null); do
+      if herdr pane read "${pane}" --lines 60 2>/dev/null | grep -q 'клавиши herdr'; then
+        live=true
+        live_pane=${pane}
+        break
+      fi
+    done
+    if [[ ${live} == true ]]; then
+      say "OK   панель с картой висит в живой сессии (${live_pane})"
     else
-      say "WARN панели keys в живой сессии нет — карта доступна попапом prefix+alt+k"
+      say "WARN панели с картой в живой сессии нет — доступна попапом prefix+alt+k"
     fi
   else
     say "WARN сервер herdr не запущен — живую панель проверить нельзя"

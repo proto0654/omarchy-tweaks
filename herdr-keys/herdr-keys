@@ -7,6 +7,7 @@
 """
 from __future__ import annotations
 
+import fcntl
 import os
 import shutil
 import signal
@@ -75,7 +76,12 @@ def human(chord: str, prefix: str) -> str:
         if mod is not None:
             out += mod
             continue
-        out += SYMBOL.get(low, low if len(low) > 1 else ("⇧" + low.upper() if shift else low.upper()))
+        if low in SYMBOL:
+            out += SYMBOL[low]
+        elif len(low) > 1:
+            out += ("⇧" + low if shift else low)
+        else:
+            out += ("⇧" + low.upper() if shift else low.upper())
     return out
 
 
@@ -206,7 +212,9 @@ def render(width: int, height: int) -> str:
 
 def paint() -> None:
     size = shutil.get_terminal_size((40, 40))
-    sys.stdout.write("\033[H\033[2J")
+    # ED 3 стирает и прокрутку: иначе каждая перезагрузка панели оставляет
+    # предыдущую копию выше и в панели выглядят «дубли»
+    sys.stdout.write("\033[H\033[2J\033[3J")
     sys.stdout.write(render(size.columns, size.lines))
     sys.stdout.flush()
 
@@ -222,6 +230,23 @@ def draw(once: bool) -> None:
         time.sleep(3600)
 
 
+def take_lock():
+    """Не даёт запустить вторую панель в том же терминале: две копии дают стопку."""
+    try:
+        tty = os.ttyname(0)
+    except OSError:
+        return None
+    base = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
+    path = os.path.join(base, "herdr-keys-" + tty.strip("/").replace("/", "_") + ".lock")
+    handle = open(path, "w", encoding="utf-8")
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        handle.close()
+        return False
+    return handle
+
+
 def main() -> None:
     args = sys.argv[1:]
     if {"-h", "--help"} & set(args):
@@ -229,8 +254,15 @@ def main() -> None:
         print("\n  --once   напечатать один раз и выйти (для попапа)")
         return
     once = "--once" in args
+    lock = None
+    if not once:
+        lock = take_lock()
+        if lock is False:
+            return
     signal.signal(signal.SIGWINCH, lambda *_: draw(once))
     draw(once)
+    if lock is not None:
+        lock.close()
 
 
 if __name__ == "__main__":
