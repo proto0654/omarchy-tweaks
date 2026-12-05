@@ -37,6 +37,15 @@ if [[ -f ${HERDR_CONFIG} ]]; then
     say "FAIL herdr-keys --once упал"
     fail=1
   fi
+  map="$(COLUMNS=40 LINES=60 "${ROOT_DIR}/herdr-keys" --once 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')"
+  for agent in codex hermes opencode; do
+    if grep -qx " ${agent}" <<<"${map}"; then
+      say "OK   секция ${agent} в карте"
+    else
+      say "FAIL нет секции ${agent} в карте (COLUMNS=40 LINES=60)"
+      fail=1
+    fi
+  done
   for needle in "herdr-keys --once" "agent_panel_sort" "sidebar_width"; do
     if grep -q -- "${needle}" "${HERDR_CONFIG}"; then
       say "OK   в конфиге есть ${needle}"
