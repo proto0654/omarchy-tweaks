@@ -1,0 +1,31 @@
+# Строки для ~/.config/herdr/config.toml.
+# Вставлять в существующие таблицы, а не копировать файл целиком: второй [keys]
+# или [ui] ниже в файле — ошибка duplicate key, и herdr конфиг не примет.
+
+# --- внутрь существующей таблицы [keys] ---
+toggle_sidebar = "prefix+b"
+
+# --- отдельным блоком, до следующей [таблицы] ---
+# попап с картой клавиш: herdr-keys --once печатает и выходит
+[[keys.command]]
+key = "prefix+alt+k"
+type = "popup"
+command = "herdr-keys --once"
+width = "62%"
+height = "85%"
+description = "клавиши"
+
+# --- внутрь существующей таблицы [ui] ---
+# узкий сайдбар: агенты важнее списка воркспейсов
+sidebar_width = 22
+sidebar_min_width = 18
+sidebar_max_width = 30
+# очередь внимания вместо группировки агентов по воркспейсам
+agent_panel_sort = "priority"
+# различимые глифы статуса вместо цветных точек
+status_indicators = "symbols"
+
+# --- подтаблица [ui] ---
+# строка агента: кто и на какой вкладке, вторая строка — что делает
+[ui.sidebar.agents]
+rows = [["state_icon", "agent", "tab"], ["terminal_title_stripped"]]

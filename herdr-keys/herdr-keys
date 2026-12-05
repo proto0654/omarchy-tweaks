@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Показывает живую карту горячих клавиш herdr: панелью справа или попапом.
+
+Клавиши берутся из ~/.config/herdr/config.toml, поэтому панель не может
+разойтись с настоящей конфигурацией. Перерисовывается по SIGWINCH и висит, пока
+её не закроют; с --once печатает один раз и выходит (для попапа).
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import signal
+import sys
+import time
+import tomllib
+from pathlib import Path
+
+CONFIG = Path(os.environ.get("HERDR_CONFIG_PATH") or Path.home() / ".config/herdr/config.toml")
+
+# действие -> (раздел, короткая подпись); порядок здесь = порядок на экране
+SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
+    ("панели", [
+        ("split_vertical", "вправо"),
+        ("split_horizontal", "вниз"),
+        ("close_pane", "закрыть"),
+        ("zoom", "зум"),
+        ("last_pane", "прошлая"),
+        ("copy_mode", "копировать"),
+        ("resize_mode", "ресайз"),
+        ("focus_pane_left", "фокус ←→↑↓"),
+    ]),
+    ("вкладки", [
+        ("new_tab", "новая"),
+        ("rename_tab", "имя"),
+        ("close_tab", "закрыть"),
+        ("previous_tab", "пред"),
+        ("next_tab", "след"),
+        ("switch_tab", "1..9"),
+        ("move_tab_previous", "сдвиг ←"),
+        ("move_tab_next", "сдвиг →"),
+    ]),
+    ("воркспейсы", [
+        ("new_workspace", "новый"),
+        ("rename_workspace", "имя"),
+        ("close_workspace", "закрыть"),
+        ("previous_workspace", "пред"),
+        ("next_workspace", "след"),
+        ("switch_workspace", "1..9"),
+    ]),
+    ("агенты", [
+        ("previous_agent", "пред"),
+        ("next_agent", "след"),
+        ("focus_agent", "1..9"),
+        ("toggle_sidebar", "сайдбар"),
+    ]),
+    ("herdr", [
+        ("help", "справка"),
+        ("reload_config", "перечитать"),
+        ("detach", "отцепиться"),
+    ]),
+]
+
+MODS = {"ctrl": "^", "alt": "M-", "super": "⌘", "cmd": "⌘"}
+SYMBOL = {
+    "left": "←", "right": "→", "up": "↑", "down": "↓", "enter": "⏎",
+    "tab": "⇥", "esc": "esc", "space": "␣", "backspace": "⌫", "delete": "⌦",
+    "minus": "-", "plus": "+", "comma": ",", "period": ".", "backtick": "`",
+    "ampersand": "&", "pageup": "pgup", "pagedown": "pgdn",
+}
+
+DIM = "\033[2m"
+BOLD = "\033[1m"
+KEY = "\033[36m"
+RESET = "\033[0m"
+
+
+def human(chord: str, prefix: str) -> str:
+    """prefix+shift+c -> ^␣C, alt+left -> M-←, ctrl+alt+left -> ^M-←."""
+    parts = chord.split("+")
+    shift = any(p.strip().lower() == "shift" for p in parts)
+    if parts[0].strip().lower() == "prefix":
+        out = prefix
+        parts = parts[1:]
+    else:
+        out = ""
+    for part in parts:
+        low = part.strip().lower()
+        if low == "shift":
+            continue
+        mod = MODS.get(low)
+        if mod is not None:
+            out += mod
+            continue
+        out += SYMBOL.get(low, low if len(low) > 1 else low.upper() if shift else low)
+    return out
+
+
+def first(value) -> str | None:
+    if isinstance(value, list):
+        return value[0] if value else None
+    if isinstance(value, str) and value:
+        return value
+    return None
+
+
+def collect(keys: dict, prefix: str) -> list[tuple[str, list[tuple[str, str]]]]:
+    out = []
+    for section, actions in SECTIONS:
+        rows = []
+        for action, label in actions:
+            chord = first(keys.get(action))
+            if chord:
+                rows.append((human(chord, prefix), label))
+        if rows:
+            out.append((section, rows))
+    extra = []
+    for cmd in keys.get("command") or []:
+        chord = cmd.get("key")
+        if chord:
+            extra.append((human(chord, prefix), cmd.get("description") or "команда"))
+    if extra:
+        out.append(("свои команды", extra))
+    return out
+
+
+def render(width: int) -> str:
+    try:
+        data = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
+    except Exception as err:  # noqa: BLE001 — панель не должна ронять сам терминал
+        return f" не читается {CONFIG}:\n {err}\n"
+    keys = data.get("keys", {})
+    prefix = human(first(keys.get("prefix")) or "ctrl+space", "")
+    sections = collect(keys, prefix)
+    width = max(24, width)
+
+    col = max((len(k) for _, rows in sections for k, _ in rows), default=4) + 2
+    rule = "─" * (width - 2)
+    lines = [
+        f" {BOLD}клавиши herdr{RESET} {DIM}{prefix} = префикс{RESET}",
+        f" {DIM}{rule}{RESET}",
+    ]
+    for section, rows in sections:
+        lines.append(f" {DIM}{section}{RESET}")
+        for chord, label in rows:
+            if len(chord) + col + len(label) + 2 > width:
+                label = label[: max(0, width - len(chord) - col - 3)] + "…"
+            lines.append(f"  {KEY}{chord:<{col}}{RESET}{label}")
+    lines.append(f" {DIM}{rule}{RESET}")
+    lines.append(f" {DIM}вся справка{KEY} {prefix}?{RESET}{DIM}  закрыть{KEY} {prefix}x{RESET}")
+    return "\n".join(lines) + "\n"
+
+
+def paint() -> None:
+    sys.stdout.write("\033[H\033[2J")
+    sys.stdout.write(render(shutil.get_terminal_size((40, 40)).columns))
+    sys.stdout.flush()
+
+
+def draw(once: bool) -> None:
+    paint()
+    if once:
+        return
+    # оболочка печатает строку `pane run` уже после первой отрисовки — стираем её
+    time.sleep(0.4)
+    paint()
+    while True:
+        time.sleep(3600)
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    if {"-h", "--help"} & set(args):
+        print(__doc__.strip())
+        print("\n  --once   напечатать один раз и выйти (для попапа)")
+        return
+    once = "--once" in args
+    signal.signal(signal.SIGWINCH, lambda *_: draw(once))
+    draw(once)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Установка omarchy-tweaks: lang-auto, сниппет switcher, файлы devices и
-# apps-by-usage (с --with-apps).
+# Установка omarchy-tweaks: lang-auto, сниппет switcher, файлы devices,
+# apps-by-usage (--with-apps), telegram-webview, voice-duck и herdr-keys.
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
@@ -26,6 +26,8 @@ usage() {
                    юнита Telegram + environment.d для прочих WebKitGTK-приложений
   --with-voice-duck  ставить voice-duck: пауза видео в Chrome на время голосовой
                    диктовки (бинарь + user unit; нужны патчи Hermes 0009/0010)
+  --with-herdr-keys  ставить herdr-keys: карта горячих клавиш herdr на виду
+                   (бинарь + строки для ~/.config/herdr/config.toml)
   --uninstall      удалить lang-auto и сниппет; системные файлы удаляются
                    только вместе с --with-udev/--with-keyd
   --dry-run        показать команды, ничего не менять
@@ -42,6 +44,7 @@ with_keyd=false
 with_apps=false
 with_telegram=false
 with_voice_duck=false
+with_herdr_keys=false
 uninstall=false
 
 while (($#)); do
@@ -70,6 +73,9 @@ while (($#)); do
       ;;
     --with-voice-duck)
       with_voice_duck=true
+      ;;
+    --with-herdr-keys)
+      with_herdr_keys=true
       ;;
     --uninstall)
       uninstall=true
@@ -138,6 +144,14 @@ if [[ ${uninstall} == true ]]; then
       telegram_args+=(--dry-run)
     fi
     run bash "${ROOT_DIR}/telegram-webview/install.sh" "${telegram_args[@]}"
+  fi
+
+  if [[ ${with_herdr_keys} == true ]]; then
+    keys_args=(--uninstall)
+    if [[ ${dry_run} == true ]]; then
+      keys_args+=(--dry-run)
+    fi
+    run bash "${ROOT_DIR}/herdr-keys/install.sh" "${keys_args[@]}"
   fi
 
   if [[ ${with_voice_duck} == true ]]; then
@@ -210,6 +224,15 @@ if [[ ${with_voice_duck} == true ]]; then
     duck_args+=(--dry-run)
   fi
   run bash "${ROOT_DIR}/voice-duck/install.sh" "${duck_args[@]}"
+fi
+
+if [[ ${with_herdr_keys} == true ]]; then
+  printf 'Устанавливаю herdr-keys\n'
+  keys_args=()
+  if [[ ${dry_run} == true ]]; then
+    keys_args+=(--dry-run)
+  fi
+  run bash "${ROOT_DIR}/herdr-keys/install.sh" "${keys_args[@]}"
 fi
 
 printf '\nГотово. Проверка всего: bash %s/verify.sh\n' "${ROOT_DIR}"

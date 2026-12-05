@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Проверка herdr-keys: скрипт на месте, карта строится из живого config.toml,
+# попап-биндинг прописан, herdr принимает конфигурацию.
+set -euo pipefail
+
+ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
+readonly ROOT_DIR
+readonly HERDR_CONFIG="${XDG_CONFIG_HOME:-${HOME}/.config}/herdr/config.toml"
+fail=0
+
+say() { printf '%s\n' "$*"; }
+
+if /usr/bin/python3 -m py_compile "${ROOT_DIR}/herdr-keys" 2>/tmp/herdr-keys-compile.log; then
+  say "OK   синтаксис herdr-keys"
+else
+  say "FAIL синтаксис herdr-keys: см. /tmp/herdr-keys-compile.log"
+  fail=1
+fi
+
+if [[ -x "${HOME}/.local/bin/herdr-keys" ]]; then
+  say "OK   ~/.local/bin/herdr-keys"
+else
+  say "FAIL нет ~/.local/bin/herdr-keys — запустите herdr-keys/install.sh"
+  fail=1
+fi
+
+if [[ -f ${HERDR_CONFIG} ]]; then
+  say "OK   ${HERDR_CONFIG}"
+  if out="$("${ROOT_DIR}/herdr-keys" --once 2>&1 | head -1)"; then
+    if [[ ${out} == *"клавиши herdr"* ]]; then
+      say "OK   карта клавиш строится: ${out}"
+    else
+      say "FAIL карта клавиш не построилась: ${out}"
+      fail=1
+    fi
+  else
+    say "FAIL herdr-keys --once упал"
+    fail=1
+  fi
+  for needle in "herdr-keys --once" "agent_panel_sort" "sidebar_width"; do
+    if grep -q -- "${needle}" "${HERDR_CONFIG}"; then
+      say "OK   в конфиге есть ${needle}"
+    else
+      say "WARN в конфиге нет ${needle} — см. ${ROOT_DIR}/config.snippet.toml"
+    fi
+  done
+else
+  say "WARN нет ${HERDR_CONFIG} — herdr не настроен на этой машине"
+fi
+
+if command -v herdr >/dev/null 2>&1; then
+  if out="$(herdr config check 2>&1)"; then
+    say "OK   ${out}"
+  else
+    say "FAIL herdr config check: ${out}"
+    fail=1
+  fi
+  if pgrep -x herdr >/dev/null 2>&1; then
+    if herdr pane list 2>/dev/null | grep -q '"label":"keys"'; then
+      say "OK   панель keys висит в живой сессии"
+    else
+      say "WARN панели keys в живой сессии нет — карта доступна попапом prefix+alt+k"
+    fi
+  else
+    say "WARN сервер herdr не запущен — живую панель проверить нельзя"
+  fi
+else
+  say "WARN herdr не установлен — проверка конфигурации пропущена"
+fi
+
+exit "${fail}"

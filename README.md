@@ -8,7 +8,7 @@
 каталог со своим `install.sh`/`verify.sh`, общие скрипты в корне прогоняют их
 все. Части независимы: можно поставить одну.
 
-Семь частей:
+Восемь частей:
 
 | Каталог | Задача | Что ставится |
 |---|---|---|
@@ -19,6 +19,7 @@
 | `apps-by-usage/` | сетка «Приложения» в стартовом меню: сортировка по частоте запусков | клон плагина `omarchy.dock` + два патча |
 | `telegram-webview/` | мини-апки Telegram: убрать краш вебвью на Wayland+NVIDIA | systemd drop-in юнита Telegram + `environment.d` |
 | `voice-duck/` | пауза видео в Chrome (YouTube/VK) на время голосовой диктовки | `~/.local/bin/voice-duck`, user unit; переключатель в настройках Hermes |
+| `herdr-keys/` | карта горячих клавиш herdr на виду: панель справа или попап | `~/.local/bin/herdr-keys`, строки для `~/.config/herdr/config.toml` |
 
 Всё написано на python3 (stdlib) и bash. Внешние зависимости: `hyprctl`
 (есть в Hyprland) и опционально `keyd`. В `/usr/share/omarchy/` ничего не
@@ -35,6 +36,7 @@ cd ~/projects/omarchy-tweaks
 ./install.sh --with-keyd      # конфиг keyd для мыши (sudo, если keyd есть)
 ./install.sh --with-apps      # сортировка «Приложений» по частоте (клон дока)
 ./install.sh --with-telegram  # починить мини-апки Telegram (Wayland + NVIDIA)
+./install.sh --with-herdr-keys  # карта горячих клавиш herdr на виду
 ```
 
 `install.sh` понимает `--dry-run`, `--uninstall` и `--help`. Системные файлы
@@ -76,6 +78,7 @@ bash switcher/verify.sh
 bash devices/verify.sh
 bash apps-by-usage/verify.sh -v
 bash telegram-webview/verify.sh
+bash herdr-keys/verify.sh
 ```
 
 Что именно проверяется:
@@ -96,6 +99,10 @@ bash telegram-webview/verify.sh
 - `telegram-webview`: оба конфига на месте, у живого Telegram в окружении есть
   `__EGL_VENDOR_LIBRARY_FILENAMES` (Mesa) и нет `WEBKIT_DISABLE_DMABUF_RENDERER`,
   за сутки нет core dump Telegram.
+- `herdr-keys`: скрипт компилируется, лежит в `~/.local/bin`, строит карту из
+  живого `config.toml`, в конфиге есть попап-биндинг и настройки сайдбара,
+  `herdr config check` отвечает `config: ok`, панель `keys` висит в живой сессии
+  (иначе предупреждение).
 
 ## 1. lang-auto
 
@@ -346,6 +353,60 @@ voice-duck hold 5               # пауза/резюм без микрофон�
 bash voice-duck/verify.sh
 ```
 
+## 7. herdr-keys
+
+Задача: горячие клавиши herdr должны быть на виду, а не только в `prefix+?`.
+
+Почему это не настройка: правого сайдбара в TUI нет — позиция зашита в
+`layout()` (`Rect::new(0, 0, sidebar_width, rows)`, панели начинаются с
+`x = sidebar_width`), а оба запроса upstream закрыл как not planned (#5728 с
+`ui.sidebar_position`, #6088 про панель агентов справа). Панели плагинов умеют
+только overlay/popup/split/tab, постоянной колонки не дают. Поэтому карта — это
+обычная панель в раскладке вкладки: справа от рабочей, тянется за разделитель и
+живёт, пока вкладка открыта.
+
+`herdr-keys` читает `~/.config/herdr/config.toml` (`[keys]` и `[[keys.command]]`),
+поэтому карта не может разойтись с настоящими привязками: поменяли бинд — панель
+перерисовалась. Секции: панели, вкладки, воркспейсы, агенты, herdr, свои команды.
+Обозначения: `^` = Ctrl, `M-` = Alt, `^␣` = префикс (у нас `ctrl+space`),
+заглавная буква = с Shift. Перерисовка по SIGWINCH, `--once` — напечатать и
+выйти (для попапа).
+
+```bash
+bash herdr-keys/install.sh                 # бинарь + подсказка по config.toml
+bash herdr-keys/install.sh --dock wB:p1    # сразу прицепить панель справа
+herdr-keys --once                          # разовая печать в терминал
+bash herdr-keys/verify.sh
+```
+
+Строки для конфига — `herdr-keys/config.snippet.toml`: попап
+`[[keys.command]] key = "prefix+alt+k"` (`type = "popup"`, `command = "herdr-keys
+--once"`), `toggle_sidebar = "prefix+b"`, узкий сайдбар `sidebar_width = 22` с
+`agent_panel_sort = "priority"` и строка агента `[[state_icon, agent, tab],
+[terminal_title_stripped]]`. Вставлять их надо внутрь существующих `[keys]` и
+`[ui]`: второй `[keys]` ниже в файле — duplicate key, herdr такой конфиг
+отвергает.
+
+Панель справа ставится в три команды (ratio — доля ПЕРВОЙ панели, 0.87 даёт
+правой около 32 колонок):
+
+```bash
+herdr pane split wB:p1 --direction right --ratio 0.87
+herdr pane run wB:p7 'herdr-keys'
+herdr pane rename wB:p7 keys
+```
+
+Ограничения:
+
+- после `herdr server stop`/`start` панель возвращается обычным шеллом — запустите
+  в ней `herdr-keys` или откройте карту попапом `prefix+alt+k`;
+- `pane run` печатает строку команды уже после первой отрисовки, поэтому скрипт
+  стирает её повторной отрисовкой через 0.4 с;
+- `--current` в `herdr pane split` требует `HERDR_PANE_ID` из окружения панели, а
+  из скрипта/крона его нет — передавайте id панели явно;
+- карта показывает только то, что прописано в конфиге: незаданные действия с
+  дефолтными биндами (`focus_agent` и т. п.) появятся, когда добавлены явно.
+
 ## Скриншот-проверка (что должно быть видно)
 
 Это текстовые «скриншоты»: команда и ожидаемая картинка. Реальные снимки
@@ -390,6 +451,12 @@ getfacl -p /dev/hidraw0
 на hidraw-узлах. Если ACL нет — правило udev не установлено или устройство
 не переподключено.
 
+**Снимок 6 — карта клавиш справа.** В herdr вкладка с панелью `keys` (или
+`prefix+alt+k` для попапа). Ожидается колонка «клавиши herdr · ^␣ = префикс» с
+секциями панели / вкладки / воркспейсы / агенты / herdr / свои команды и
+подписью `вся справка ^␣?  закрыть ^␣x` внизу. `bash herdr-keys/verify.sh`
+печатает то же самое в терминал.
+
 ## Ограничения
 
 - `lang-auto` не переключает раскладку для уже открытых окон: он реагирует
@@ -410,6 +477,10 @@ getfacl -p /dev/hidraw0
   сортировка отражает привычки именно в этом меню.
 - Клон дока — снимок на момент установки: обновления Omarchy в него не
   приезжают, пока патчи не обновлены вручную.
+- Карта клавиш herdr — это панель внутри вкладки, а не сайдбар: место она
+  занимает в раскладке и стоит 30–32 колонки рабочей ширины. Настоящий правый
+  сайдбар в TUI — только форк herdr с пересборкой (нужны rustup и zig 0.16),
+  поэтому её не делаем.
 
 ## Удаление
 
@@ -417,8 +488,12 @@ getfacl -p /dev/hidraw0
 ./install.sh --uninstall
 ./install.sh --uninstall --with-apps              # плюс вернуть штатный док
 ./install.sh --uninstall --with-telegram          # плюс убрать фикс мини-апок
+./install.sh --uninstall --with-herdr-keys        # плюс убрать карту клавиш
 ./install.sh --uninstall --with-udev --with-keyd  # плюс системные файлы
 ```
 
 `--uninstall` без флагов удаляет только `lang-auto`, user unit и
 `~/.config/hypr/bindings.snippet.lua`. Ваш `bindings.lua` он не трогает.
+`--with-herdr-keys` удаляет `~/.local/bin/herdr-keys`; строки в
+`~/.config/herdr/config.toml` остаются — их нужно убрать руками, а висящую
+панель закрыть через `herdr pane close <PANE_ID>`.
