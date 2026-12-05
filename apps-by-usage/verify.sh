@@ -37,12 +37,10 @@ else
   bad "в AppGrid.qml нет вызова orderByUsage в rebuild()"
 fi
 
-if [[ -f $CLONE_DIR/AppGrid.qml ]] \
-   && grep -A6 'id: card' $CLONE_DIR/AppGrid.qml | grep -q 'anchors.top: parent.top' \
-   && grep -A6 'id: card' $CLONE_DIR/AppGrid.qml | grep -q 'anchors.left: parent.left'; then
-  ok "карточка сетки прибита к левому верхнему углу (фокус на первой плитке в углу)"
+if [[ -f $CLONE_DIR/AppGrid.qml ]] && grep -A4 'id: card' $CLONE_DIR/AppGrid.qml | grep -q 'anchors.centerIn: parent'; then
+  ok "карточка сетки штатно отцентрирована"
 else
-  bad "карточка сетки не прибита к левому верхнему углу"
+  bad "карточка сетки не отцентрирована (привязка к углу откатывается, см. README)"
 fi
 
 if [[ -f $CLONE_DIR/AppGrid.qml ]] \
