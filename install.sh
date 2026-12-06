@@ -34,9 +34,9 @@ usage() {
                     привязки в ~/.config/hypr маркерами (снимаются при --uninstall)
   --with-text-keys   привычные клавиши в bash: Ctrl+←/→, Ctrl+Backspace,
                    Ctrl+Z=undo, Alt+A/C/X для буфера обмена
-  --all            включить всё сразу: switcher, scrolling, apps-by-usage, herdr-keys,
-                   keymap-window, text-keys; voice-duck/telegram/udev/keyd — если на
-                   машине есть Hermes, NVIDIA, эта периферия и keyd
+  --all            включить все части, не зависящие от железа: switcher, scrolling,
+                   apps-by-usage, herdr-keys, keymap-window, text-keys, voice-duck (если
+                   есть Hermes). telegram-webview и udev/keyd — отдельными флагами
   --uninstall      удалить lang-auto и сниппет; системные файлы удаляются
                    только вместе с --with-udev/--with-keyd
   --dry-run        показать команды, ничего не менять
@@ -114,11 +114,11 @@ while (($#)); do
   shift
 done
 
-# --all: включить всё, что имеет смысл на этой машине. Машинно-зависимые части
-# (Telegram-заплатка под NVIDIA, udev/keyd под конкретную периферию, voice-duck
-# без Hermes) проверяются по факту и пропускаются с объяснением.
+# --all: включить всё, что не зависит от железа. Части под конкретную периферию
+# и драйверы (telegram-webview под NVIDIA, udev/keyd под свои устройства) в --all
+# не входят — они ставятся своими флагами там, где это железо есть.
 if [[ ${with_all} == true ]]; then
-  printf 'Режим --all: включаю все части, кроме тех, чему нет железа\n'
+  printf 'Режим --all: включаю все части\n'
   with_switcher=true
   with_scrolling=true
   with_apps=true
@@ -132,24 +132,7 @@ if [[ ${with_all} == true ]]; then
     printf '  voice-duck: пропускаю — Hermes не установлен\n'
   fi
 
-  gpu=$(lspci 2>/dev/null | grep -iE 'vga|3d controller' || true)
-  if [[ -n $gpu ]] && grep -qi nvidia <<<"$gpu"; then
-    with_telegram=true
-  else
-    printf '  telegram-webview: пропускаю — нет NVIDIA, заплатка не нужна\n'
-  fi
-
-  usb=$(lsusb 2>/dev/null || true)
-  if grep -q '12c9:2003' <<<"$usb" && grep -q '1a2c:635a' <<<"$usb"; then
-    with_udev=true
-    if command -v keyd >/dev/null 2>&1; then
-      with_keyd=true
-    else
-      printf '  keyd: пропускаю — keyd не установлен (udev-правило ставится)\n'
-    fi
-  else
-    printf '  devices (udev/keyd): пропускаю — нет мыши Zelotes C-18 и клавиатуры DEXP\n'
-  fi
+  printf '  telegram-webview и devices (udev/keyd) — только флагами: зависят от GPU и периферии\n'
 fi
 
 # Вставляет сниппет в hypr-конфиг между маркерами, если их ещё нет.
