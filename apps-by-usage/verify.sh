@@ -59,6 +59,16 @@ else
   bad "Dock.qml не пропатчен"
 fi
 
+# Склонированному плагину шелл даёт урезанный app library: entryName,
+# sortedEntries, iconSource, launch, remove. dockClickMode в нём нет, и
+# незащищённый вызов бросает TypeError до pickClickWindow — плитка рисуется,
+# но тап ничего не запускает.
+if [[ -f $CLONE_DIR/Dock.qml ]] && grep -q 'root.appLibrary.dockClickMode ?' $CLONE_DIR/Dock.qml; then
+  ok "Dock.qml: вызов dockClickMode защищён (тап запускает приложение)"
+else
+  bad "Dock.qml зовёт appLibrary.dockClickMode без проверки — тап по плитке мёртв"
+fi
+
 if [[ -f $CLONE_DIR/manifest.json ]] && jq -e '.kinds | index("menu")' $CLONE_DIR/manifest.json >/dev/null 2>&1; then
   ok "manifest: kinds содержит menu (иначе шелл не выдаст app library)"
 else
