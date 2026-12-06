@@ -34,10 +34,16 @@ else
   bad "нет привязки SUPER + ALT + V со сменой scrolling.direction"
 fi
 
-if [[ -x $SIZE_SCRIPT ]]; then
-  ok "$SIZE_SCRIPT исполняемый"
+if grep -q 'hypr-scroll-size' "$BINDINGS" 2>/dev/null; then
+  if [[ -x $SIZE_SCRIPT ]]; then
+    ok "$SIZE_SCRIPT исполняемый"
+  else
+    bad "привязка зовёт $SIZE_SCRIPT, а его нет (SUPER+ALT+W ничего не сделает)"
+  fi
+elif grep -q 'colresize' "$BINDINGS" 2>/dev/null; then
+  ok "ширина колонки — штатный colresize, внешний скрипт не нужен"
 else
-  bad "нет исполняемого $SIZE_SCRIPT (иначе SUPER+ALT+W ничего не делает)"
+  bad "SUPER + ALT + W без действия: нет ни colresize, ни $SIZE_SCRIPT"
 fi
 
 if grep -q 'explicit_column_widths' "$LOOKNFEEL" 2>/dev/null; then
