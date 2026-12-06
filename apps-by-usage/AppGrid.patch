@@ -1,13 +1,13 @@
---- a/AppGrid.qml	2026-12-05 20:40:06.584858615 +0300
-+++ b/AppGrid.qml	2026-12-05 20:40:06.585858681 +0300
-@@ -1,5 +1,6 @@
+--- a/AppGrid.qml
++++ b/AppGrid.qml
+@@ -1,4 +1,6 @@
  import QtQuick
- import Quickshell
++import Quickshell
 +import Quickshell.Io
  import Quickshell.Wayland
  import qs.Commons
  import qs.Commons as Commons
-@@ -29,6 +30,104 @@
+@@ -28,6 +30,104 @@
    property int selectedIndex: 0
    property var apps: []
  
@@ -111,17 +111,22 @@
 +
    readonly property int iconSize: Math.round(56 * Style.fontScale)
    readonly property int labelHeight: Math.ceil(labelMetrics.height) * 2
-   readonly property int cellGutter: Style.spacing.sm
-@@ -53,6 +152,8 @@
+   readonly property int versionHeight: Math.ceil(versionMetrics.height)
+@@ -53,9 +153,12 @@
  
    function open() {
      root.selectedIndex = 0
 +    pointerGate.reset()
 +    root.refreshAppUsage()
-     if (root.appLibrary) root.appLibrary.refreshIcons()
+     if (root.appLibrary) {
+       root.appLibrary.refreshIcons()
+-      root.appLibrary.refreshVersions()
++      // A clone's app library is the plugin proxy, which has no versions.
++      if (root.appLibrary.refreshVersions) root.appLibrary.refreshVersions()
+     }
      // The cells from last time are reused when nothing changed, so the grid
      // opens with its icons already drawn.
-@@ -123,6 +224,9 @@
+@@ -128,6 +231,9 @@
    function rebuild() {
      root.appsStale = false
      var rows = root.appLibrary ? root.appLibrary.sortedEntries(root.filterText) : []
@@ -131,7 +136,7 @@
      root.apps = rows.map(function(row) { return row.entry })
      root.selectedIndex = Math.max(0, Math.min(root.selectedIndex, root.apps.length - 1))
      grid.positionViewAtBeginning()
-@@ -143,6 +247,7 @@
+@@ -156,6 +262,7 @@
    function launch(index) {
      var entry = root.apps[index]
      if (!entry || !root.appLibrary) return
@@ -139,11 +144,20 @@
      root.close()
      if (root.dock) root.dock.launchEntry(entry)
      else root.appLibrary.launch(entry.id, root.appLibrary.entryName(entry))
-@@ -377,15 +482,19 @@
+@@ -411,7 +518,7 @@
+                 width: label.width
+                 visible: cell.selected
+                 textFormat: Text.PlainText
+-                text: root.appLibrary ? root.appLibrary.version(cell.modelData) : ""
++                text: root.appLibrary && root.appLibrary.version ? root.appLibrary.version(cell.modelData) : ""
+                 color: Commons.Color.menu.text
+                 opacity: 0.58
+                 font.family: Style.font.menuFamily
+@@ -427,15 +534,19 @@
                  acceptedButtons: Qt.LeftButton | Qt.RightButton
                  // The grid would otherwise take a dragging press for a scroll.
                  preventStealing: true
--                onContainsMouseChanged: if (containsMouse && !root.dragging) root.selectedIndex = cell.index
+-                onContainsMouseChanged: if (containsMouse && !root.dragging && !root.menuEntry) root.selectedIndex = cell.index
 +                // Hover never selects by itself: the grid opens focused on the
 +                // first cell, and only pointer movement may move the cursor.
                  onPressed: function(event) {

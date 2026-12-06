@@ -1,19 +1,16 @@
 --- a/Dock.qml
 +++ b/Dock.qml
-@@ -14,9 +14,53 @@
-   property var shell: null
+@@ -17,8 +17,50 @@
    property var manifest: null
  
-+  // A clone runs against a scoped shell API: the app library there is a proxy
-+  // granted to plugins that declare the "menu" kind, and the shell config is
-+  // not exposed at all, so the clone reads shell.json itself below.
    readonly property var appLibrary: shell ? shell.appLibrary : null
 -  readonly property var dockConfig: shell && shell.shellConfig && shell.shellConfig.dock ? shell.shellConfig.dock : ({})
 -  readonly property var defaultDockConfig: shell && shell.defaultsConfig && shell.defaultsConfig.dock ? shell.defaultsConfig.dock : ({})
 +
-+  // The dock's own config: the stock dock section from the shipped defaults,
-+  // overridden by the user's ~/.config/omarchy/shell.json. Both files are
-+  // watched, so `omarchy dock` and hand edits take effect live.
++  // A clone's shell is scoped: it does not expose shellConfig or defaultsConfig,
++  // so the clone reads both files itself -- the shipped defaults, then the
++  // user's ~/.config/omarchy/shell.json on top. Both are watched, so
++  // `omarchy dock` and hand edits take effect live.
 +  property var stockConfig: ({})
 +  property var userConfig: ({})
 +  readonly property var shellConfig: {
@@ -48,11 +45,11 @@
 +    watchChanges: true
 +    printErrors: false
 +    onLoaded: root.userConfig = root.parseConfig(text())
-+    onLoadFailed: root.userConfig = ({})
 +    onFileChanged: reload()
 +  }
-+  readonly property var dockConfig: root.shellConfig.dock
-+  readonly property var defaultDockConfig: root.defaultsConfig.dock ? root.defaultsConfig.dock : ({})
++
++  readonly property var dockConfig: root.shellConfig && root.shellConfig.dock ? root.shellConfig.dock : ({})
++  readonly property var defaultDockConfig: root.defaultsConfig && root.defaultsConfig.dock ? root.defaultsConfig.dock : ({})
    readonly property string position: DockModel.normalizePosition(dockConfig.position)
    readonly property bool vertical: DockModel.isVertical(position)
-   readonly property bool autohide: dockConfig.autohide === true
+   readonly property string visibility: DockModel.normalizeVisibility(dockConfig.visibility, dockConfig.autohide)
