@@ -33,6 +33,7 @@
 cd ~/Work/omarchy-tweaks
 
 ./install.sh                  # lang-auto + user unit, включает службу
+./install.sh --all            # всё сразу: машинно-зависимые части — по факту железа
 ./install.sh --with-switcher  # скопировать сниппет switcher (см. ниже)
 ./install.sh --with-scrolling # лента: скрипт ширины колонки + привязки в ~/.config/hypr
 ./install.sh --with-udev      # правило udev для hidraw (sudo)
