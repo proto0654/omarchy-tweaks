@@ -53,3 +53,16 @@
    readonly property string position: DockModel.normalizePosition(dockConfig.position)
    readonly property bool vertical: DockModel.isVertical(position)
    readonly property string visibility: DockModel.normalizeVisibility(dockConfig.visibility, dockConfig.autohide)
+@@ -226,7 +268,11 @@
+     if (!item) return
+     var monitor = Hyprland.focusedMonitor
+     var workspaceId = monitor && monitor.activeWorkspace ? monitor.activeWorkspace.id : -1
+-    var mode = root.appLibrary ? root.appLibrary.dockClickMode(item.key) : ""
++    // dockClickMode is not part of the clone's app-library proxy (the host
++    // exposes entryName/sortedEntries/iconSource/launch/remove only), and an
++    // unguarded call throws before pickClickWindow runs — the tile then looks
++    // alive but no tap ever launches anything.
++    var mode = root.appLibrary && root.appLibrary.dockClickMode ? root.appLibrary.dockClickMode(item.key) : ""
+     var index = DockModel.pickClickWindow(mode, item.windows.map(function(window) {
+       return { workspaceId: window.workspaceId, minimized: window.minimized, activated: window.toplevel.activated }
+     }), workspaceId)
