@@ -28,6 +28,8 @@ usage() {
                    диктовки (бинарь + user unit; нужны патчи Hermes 0009/0010)
   --with-herdr-keys  ставить herdr-keys: карта горячих клавиш herdr на виду
                    (бинарь + строки для ~/.config/herdr/config.toml)
+  --with-keymap-window  ставить herdr-keys-window: карта клавиш herdr отдельным
+                   окном-шеллом в Quake-консоли на SUPER + ~
   --with-text-keys   привычные клавиши в bash: Ctrl+←/→, Ctrl+Backspace,
                    Ctrl+Z=undo, Alt+A/C/X для буфера обмена
   --uninstall      удалить lang-auto и сниппет; системные файлы удаляются
@@ -47,6 +49,7 @@ with_apps=false
 with_telegram=false
 with_voice_duck=false
 with_herdr_keys=false
+with_keymap_window=false
 with_text_keys=false
 uninstall=false
 
@@ -79,6 +82,9 @@ while (($#)); do
       ;;
     --with-herdr-keys)
       with_herdr_keys=true
+      ;;
+    --with-keymap-window)
+      with_keymap_window=true
       ;;
     --with-text-keys)
       with_text_keys=true
@@ -160,7 +166,15 @@ if [[ ${uninstall} == true ]]; then
     run bash "${ROOT_DIR}/text-keys/install.sh" "${text_args[@]}"
   fi
 
-  if [[ ${with_herdr_keys} == true ]]; then
+  if [[ ${with_keymap_window} == true ]]; then
+      win_args=(--uninstall)
+      if [[ ${dry_run} == true ]]; then
+        win_args+=(--dry-run)
+      fi
+      run bash "${ROOT_DIR}/keymap-window/install.sh" "${win_args[@]}"
+    fi
+
+    if [[ ${with_herdr_keys} == true ]]; then
     keys_args=(--uninstall)
     if [[ ${dry_run} == true ]]; then
       keys_args+=(--dry-run)
@@ -247,6 +261,15 @@ if [[ ${with_herdr_keys} == true ]]; then
     keys_args+=(--dry-run)
   fi
   run bash "${ROOT_DIR}/herdr-keys/install.sh" "${keys_args[@]}"
+fi
+
+if [[ ${with_keymap_window} == true ]]; then
+  printf 'Устанавливаю herdr-keys-window\n'
+  win_args=()
+  if [[ ${dry_run} == true ]]; then
+    win_args+=(--dry-run)
+  fi
+  run bash "${ROOT_DIR}/keymap-window/install.sh" "${win_args[@]}"
 fi
 
 if [[ ${with_text_keys} == true ]]; then

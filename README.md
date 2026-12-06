@@ -20,6 +20,7 @@
 | `telegram-webview/` | мини-апки Telegram: убрать краш вебвью на Wayland+NVIDIA | systemd drop-in юнита Telegram + `environment.d` |
 | `voice-duck/` | пауза видео в Chrome (YouTube/VK) на время голосовой диктовки | `~/.local/bin/voice-duck`, user unit; переключатель в настройках Hermes |
 | `herdr-keys/` | карта горячих клавиш herdr на виду: панель справа или попап | `~/.local/bin/herdr-keys`, строки для `~/.config/herdr/config.toml` |
+| `keymap-window/` | та же карта отдельным окном-шеллом во второй половине Quake-консоли (`SUPER + ~`) | `~/.local/bin/herdr-keys-window`, строки для `~/.config/hypr/{autostart,bindings}.lua` |
 | `text-keys/` | привычные клавиши редактирования строки в bash | `~/.config/text-keys/readline-keys.bash` + подключение из `~/.bashrc` |
 
 Всё написано на python3 (stdlib) и bash. Внешние зависимости: `hyprctl`
@@ -38,6 +39,7 @@ cd ~/projects/omarchy-tweaks
 ./install.sh --with-apps      # сортировка «Приложений» по частоте (клон дока)
 ./install.sh --with-telegram  # починить мини-апки Telegram (Wayland + NVIDIA)
 ./install.sh --with-herdr-keys  # карта горячих клавиш herdr на виду
+./install.sh --with-keymap-window  # карта клавиш herdr окном в Quake-консоли (SUPER + ~)
 ./install.sh --with-text-keys   # Ctrl+←/→, Ctrl+Z=undo, Alt+A/C/X в bash
 ```
 

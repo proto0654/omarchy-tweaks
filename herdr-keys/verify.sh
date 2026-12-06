@@ -37,21 +37,22 @@ if [[ -f ${HERDR_CONFIG} ]]; then
     say "FAIL herdr-keys --once упал"
     fail=1
   fi
-  map="$(COLUMNS=40 LINES=60 "${ROOT_DIR}/herdr-keys" --once 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')"
-  # панель живёт в колонке 32x55: за высоту не вылезаем и подписи не режем
-  narrow="$(COLUMNS=32 LINES=55 "${ROOT_DIR}/herdr-keys" --once 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')"
+  map="$(COLUMNS=64 LINES=60 "${ROOT_DIR}/herdr-keys" --once 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')"
+  # карта живёт отдельным окном-шеллом в Quake-консоли: половина экрана 1920px
+  # это ~109 колонок, 64 — осторожный минимум, ниже которого подписи не режем
+  narrow="$(COLUMNS=64 LINES=60 "${ROOT_DIR}/herdr-keys" --once 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')"
   lines=$(grep -c '' <<<"${narrow}")
-  if ((lines <= 55)); then
-    say "OK   карта влезает в 55 строк (${lines})"
+  if ((lines <= 60)); then
+    say "OK   карта влезает в 60 строк (${lines})"
   else
-    say "FAIL карта занимает ${lines} строк при лимите 55"
+    say "FAIL карта занимает ${lines} строк при лимите 60"
     fail=1
   fi
   if grep -q '…' <<<"${narrow}"; then
-    say "FAIL в колонке 32 знака подписи обрезаются (…) — укоротите текст"
+    say "FAIL в колонке 64 знака подписи обрезаются (…) — укоротите текст"
     fail=1
   else
-    say "OK   подписи не обрезаются в 32 знаках"
+    say "OK   подписи не обрезаются в 64 знаках"
   fi
   for agent in codex hermes opencode; do
     if grep -qx " ${agent}" <<<"${map}"; then
@@ -114,7 +115,14 @@ if command -v herdr >/dev/null 2>&1; then
     if [[ ${live} == true ]]; then
       say "OK   панель с картой висит в живой сессии (${live_pane})"
     else
-      say "WARN панели с картой в живой сессии нет — доступна попапом prefix+alt+k"
+      # карта переехала из панели herdr в отдельное окно Quake-консоли
+      sig="$(basename "$(ls -dt "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"/hypr/*/ 2>/dev/null | head -1)" || true)"
+      if [[ -n ${sig} ]] && HYPRLAND_INSTANCE_SIGNATURE=${sig} hyprctl clients -j 2>/dev/null |
+        grep -q 'org.omarchy.herdrkeys'; then
+        say "OK   карта живёт окном в Quake-консоли (SUPER + ~)"
+      else
+        say "WARN окна с картой нет — запустите herdr-keys-window --start (или попап prefix+alt+k)"
+      fi
     fi
   else
     say "WARN сервер herdr не запущен — живую панель проверить нельзя"

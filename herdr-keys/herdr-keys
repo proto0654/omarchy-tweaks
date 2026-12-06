@@ -77,7 +77,7 @@ def human(chord: str, prefix: str) -> str:
             out += mod
             continue
         if low in SYMBOL:
-            out += SYMBOL[low]
+            out += ("⇧" + SYMBOL[low]) if shift else SYMBOL[low]
         elif len(low) > 1:
             out += ("⇧" + low if shift else low)
         else:
@@ -93,17 +93,49 @@ def first(value) -> str | None:
     return None
 
 
+def all_chords(value) -> list[str]:
+    """Все комбинации действия: и основная, и альтернативные (как в ^␣?)."""
+    if isinstance(value, list):
+        return [c for c in value if isinstance(c, str) and c]
+    if isinstance(value, str) and value:
+        return [value]
+    return []
+
+
+def human_multi(value, prefix: str) -> str:
+    """prefix+n / alt+right -> ^␣N / M-→: альтернативы через « / », не теряем их."""
+    return " / ".join(human(chord, prefix) for chord in all_chords(value))
+
+
 def collect(keys: dict, prefix: str) -> list[tuple[str, list[tuple[str, str]]]]:
     out = []
     for section, actions in SECTIONS:
         rows = []
         for action, label in actions:
-            chord = first(keys.get(action))
-            if chord:
-                rows.append((human(chord, prefix), label))
+            chords = human_multi(keys.get(action), prefix)
+            if chords:
+                rows.append((chords, label))
         if rows:
             out.append((section, rows))
     return out
+
+
+def plugin_sections(keys: dict, prefix: str) -> list[tuple[str, list[tuple[str, str]]]]:
+    """[[keys.command]] с описанием — это личные биндинги (плагины, попапы).
+
+    Собственный попап карты сюда не идёт: он и так в подвале отдельной строкой.
+    """
+    rows = []
+    for cmd in keys.get("command") or []:
+        chord = human_multi(cmd.get("key"), prefix)
+        label = (cmd.get("description") or "").strip()
+        if not chord or not label:
+            continue
+        if (cmd.get("command") or "").split()[0:1] == ["herdr-keys"]:
+            continue
+        rows.append((chord, label))
+    return [("плагины", rows)] if rows else []
+
 
 
 def hermes_voice_key() -> str:
@@ -177,7 +209,12 @@ def render(width: int, height: int) -> str:
         return f" не читается {CONFIG}:\n {err}\n"
     keys = data.get("keys", {})
     prefix = human(first(keys.get("prefix")) or "ctrl+space", "")
-    sections = collect(keys, prefix) + agent_sections(prefix) + [SHELL_SECTION]
+    sections = (
+        collect(keys, prefix)
+        + plugin_sections(keys, prefix)
+        + agent_sections(prefix)
+        + [SHELL_SECTION]
+    )
     width = max(24, width)
 
     col = max((len(k) for _, rows in sections for k, _ in rows), default=4) + 2
