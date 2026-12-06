@@ -45,12 +45,14 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
     ]),
 ]
 
-MODS = {"ctrl": "^", "alt": "M-", "super": "⌘", "cmd": "⌘"}
+MODS = {"ctrl": "Ctrl+", "alt": "Alt+", "super": "Super+", "cmd": "Super+"}
+# Служебные клавиши — словами: «⏎» и «⇥» в панели читались как что угодно,
+# кроме Enter и Tab. Стрелки остаются глифами: они однозначны.
 SYMBOL = {
-    "left": "←", "right": "→", "up": "↑", "down": "↓", "enter": "⏎",
-    "tab": "⇥", "esc": "esc", "space": "␣", "backspace": "⌫", "delete": "⌦",
-    "minus": "-", "plus": "+", "comma": ",", "period": ".", "backtick": "`",
-    "ampersand": "&", "pageup": "pgup", "pagedown": "pgdn",
+    "left": "←", "right": "→", "up": "↑", "down": "↓", "enter": "Enter",
+    "tab": "Tab", "esc": "Esc", "space": "Space", "backspace": "Backspace",
+    "delete": "Delete", "minus": "-", "plus": "+", "comma": ",", "period": ".",
+    "backtick": "`", "ampersand": "&", "pageup": "PgUp", "pagedown": "PgDn",
 }
 
 DIM = "\033[2m"
@@ -60,29 +62,31 @@ RESET = "\033[0m"
 
 
 def human(chord: str, prefix: str) -> str:
-    """prefix+shift+c -> ^␣C, alt+left -> M-←, ctrl+alt+left -> ^M-←."""
+    """prefix+shift+c -> ^␣Shift+C, alt+left -> Alt+←, ctrl+alt+left -> Ctrl+Alt+←.
+
+    Модификаторы пишутся словами: «M-» и «^» в панели читались как минус и каретка,
+    а не как Alt и Ctrl.
+    """
     parts = chord.split("+")
     shift = any(p.strip().lower() == "shift" for p in parts)
-    if parts[0].strip().lower() == "prefix":
-        out = prefix
-        parts = parts[1:]
-    else:
-        out = ""
-    for part in parts:
+    is_prefix = parts[0].strip().lower() == "prefix"
+    body = parts[1:] if is_prefix else parts
+    pieces: list[str] = [prefix] if is_prefix else []
+    key = ""
+    for part in body:
         low = part.strip().lower()
         if low == "shift":
             continue
         mod = MODS.get(low)
         if mod is not None:
-            out += mod
+            pieces.append(mod.rstrip("+"))
             continue
-        if low in SYMBOL:
-            out += ("⇧" + SYMBOL[low]) if shift else SYMBOL[low]
-        elif len(low) > 1:
-            out += ("⇧" + low if shift else low)
-        else:
-            out += ("⇧" + low.upper() if shift else low.upper())
-    return out
+        # остаток — сама клавиша (последняя часть)
+        key = SYMBOL.get(low) or (low if len(low) > 1 else low.upper())
+    if shift:
+        pieces.append("Shift")
+    pieces.append(key)
+    return "+".join(p for p in pieces if p)
 
 
 def first(value) -> str | None:
@@ -162,72 +166,76 @@ def agent_sections(prefix: str) -> list[tuple[str, list[tuple[str, str]]]]:
     voice = human(hermes_voice_key(), "")
     return [
         ("codex", [
-            ("^C", "прервать"),
+            ("Ctrl+C", "прервать"),
             ("esc esc", "история"),
-            ("^P/^N", "история ←→"),
-            ("^J", "перенос строки"),
+            ("Ctrl+P/Ctrl+N", "история ←→"),
+            ("Ctrl+J", "перенос строки"),
             ("/keymap", "все клавиши"),
         ]),
         ("hermes", [
             (voice, "голос"),
-            ("^J", "перенос строки"),
+            ("Ctrl+J", "перенос строки"),
             ("esc esc", "стереть ввод"),
-            ("^L", "перерисовка"),
-            ("^C", "прервать/выход"),
+            ("Ctrl+L", "перерисовка"),
+            ("Ctrl+C", "прервать/выход"),
         ]),
         ("opencode", [
-            ("^X", "лидер"),
-            ("^P", "палитра"),
-            ("^O", "сессии"),
+            ("Ctrl+X", "лидер"),
+            ("Ctrl+P", "палитра"),
+            ("Ctrl+O", "сессии"),
             ("⇥", "смена агента"),
             ("esc", "прервать"),
-            ("^C", "выход"),
+            ("Ctrl+C", "выход"),
         ]),
     ]
 
 
 SHELL_SECTION = ("шелл / текст", [
-    ("^←/^→", "по словам"),
-    ("^⌫", "удалить слово"),
-    ("^Del", "удалить вперёд"),
-    ("^Z", "отмена"),
-    ("M-Z", "приостановить"),
-    ("M-A", "строка → буфер"),
-    ("M-C", "хвост → буфер"),
-    ("M-X", "вырезать строку"),
-    ("^A/^E", "начало / конец"),
-    ("^U/^K", "до / после"),
-    ("^W", "слово назад"),
-    ("^C", "прерывание"),
+    ("Ctrl+←/Ctrl+→", "по словам"),
+    ("Ctrl+⌫", "удалить слово"),
+    ("Ctrl+Del", "удалить вперёд"),
+    ("Ctrl+Z", "отмена"),
+    ("Alt+Z", "приостановить"),
+    ("Alt+A", "строка → буфер"),
+    ("Alt+C", "хвост → буфер"),
+    ("Alt+X", "вырезать строку"),
+    ("Ctrl+A/Ctrl+E", "начало / конец"),
+    ("Ctrl+U/Ctrl+K", "до / после"),
+    ("Ctrl+W", "слово назад"),
+    ("Ctrl+C", "прерывание"),
 ])
 
 
-def render(width: int, height: int) -> str:
+def render(width: int, height: int, short: bool = False) -> str:
     try:
         data = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
     except Exception as err:  # noqa: BLE001 — панель не должна ронять сам терминал
         return f" не читается {CONFIG}:\n {err}\n"
     keys = data.get("keys", {})
     prefix = human(first(keys.get("prefix")) or "ctrl+space", "")
-    sections = (
-        collect(keys, prefix)
-        + plugin_sections(keys, prefix)
-        + agent_sections(prefix)
-        + [SHELL_SECTION]
-    )
+    sections = collect(keys, prefix)
+    if short:
+        # окно в консоли низкое (~25 строк): оставляем клавиши herdr и плагины,
+        # подсказки агентов и шелла остаются в полной карте (--once для попапа)
+        sections = [s for s in sections if s[0] != "herdr"]
+    sections = sections + plugin_sections(keys, prefix)
+    if not short:
+        sections = sections + agent_sections(prefix) + [SHELL_SECTION]
     width = max(24, width)
 
     col = max((len(k) for _, rows in sections for k, _ in rows), default=4) + 2
     rule = "─" * (width - 2)
     lines = [
-        f" {BOLD}клавиши herdr{RESET} {DIM}{prefix} = префикс{RESET}",
+        f" {BOLD}клавиши herdr{RESET} {DIM}префикс {prefix}{RESET}",
         f" {DIM}{rule}{RESET}",
     ]
     for section, rows in sections:
         lines.append(f" {DIM}{section}{RESET}")
         for chord, label in rows:
-            if len(chord) + col + len(label) + 2 > width:
-                label = label[: max(0, width - len(chord) - col - 3)] + "…"
+            # подпись режется по ширине колонки клавиш, а не по длине своей
+            # комбинации: иначе строка с «a / b» отнимала место у соседей
+            if col + len(label) + 2 > width:
+                label = label[: max(0, width - col - 4)] + "…"
             lines.append(f"  {KEY}{chord:<{col}}{RESET}{label}")
     popup = next(
         (human(cmd["key"], prefix) for cmd in keys.get("command") or []
@@ -236,7 +244,7 @@ def render(width: int, height: int) -> str:
     )
     footer = [
         f" {DIM}{rule}{RESET}",
-        f" {DIM}вся справка{KEY} {prefix}?{RESET}{DIM}  закрыть{KEY} {prefix}X{RESET}",
+        f" {DIM}вся справка{KEY} {prefix}+?{RESET}{DIM}  закрыть{KEY} {prefix}+X{RESET}",
     ]
     if popup:
         footer.append(f" {DIM}попап карты{KEY} {popup}{RESET}")
@@ -247,22 +255,22 @@ def render(width: int, height: int) -> str:
     return "\n".join(lines + footer) + "\n"
 
 
-def paint() -> None:
+def paint(short: bool = False) -> None:
     size = shutil.get_terminal_size((40, 40))
     # ED 3 стирает и прокрутку: иначе каждая перезагрузка панели оставляет
     # предыдущую копию выше и в панели выглядят «дубли»
     sys.stdout.write("\033[H\033[2J\033[3J")
-    sys.stdout.write(render(size.columns, size.lines))
+    sys.stdout.write(render(size.columns, size.lines, short))
     sys.stdout.flush()
 
 
-def draw(once: bool) -> None:
-    paint()
+def draw(once: bool, short: bool = False) -> None:
+    paint(short)
     if once:
         return
     # оболочка печатает строку `pane run` уже после первой отрисовки — стираем её
     time.sleep(0.4)
-    paint()
+    paint(short)
     while True:
         time.sleep(3600)
 
@@ -289,15 +297,17 @@ def main() -> None:
     if {"-h", "--help"} & set(args):
         print(__doc__.strip())
         print("\n  --once   напечатать один раз и выйти (для попапа)")
+        print("  --short  только клавиши herdr и плагины (узкое окно в консоли)")
         return
     once = "--once" in args
+    short = "--short" in args
     lock = None
     if not once:
         lock = take_lock()
         if lock is False:
             return
-    signal.signal(signal.SIGWINCH, lambda *_: draw(once))
-    draw(once)
+    signal.signal(signal.SIGWINCH, lambda *_: draw(once, short))
+    draw(once, short)
     if lock is not None:
         lock.close()
 

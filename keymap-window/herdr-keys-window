@@ -68,7 +68,7 @@ if [[ ${1:-} == "--run" ]]; then
   flock -n 9 || exit 0
   [[ -n $(window_addr) ]] && exit 0
   log "starting window"
-  exec foot --app-id="$app_id" --title="$title" -e herdr-keys >>"$log_file" 2>&1
+  exec foot --app-id="$app_id" --title="$title" -e herdr-keys --short >>"$log_file" 2>&1
 fi
 
 start_sheet() {

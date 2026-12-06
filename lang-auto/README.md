@@ -34,10 +34,32 @@ Hyprland, `--dry-run` без Traceback и unit-файл. Состояние ус
 службы выводится отдельно: неактивная служба даёт предупреждение, а не FAIL.
 Итог: `lang-auto: OK` или `lang-auto: FAIL`.
 
+## `--now`: раскладка по нажатию префикса herdr
+
+Префикс herdr — `Ctrl+Space`, и комбинации он сверяет с латинскими клавишами: в
+русской раскладке `Префикс+V` приходит как `м` и не срабатывает. Поэтому на само
+нажатие префикса вешается включение английской:
+
+```lua
+-- ~/.config/hypr/bindings.lua
+o.bind("CTRL + space", "Английская раскладка после префикса herdr",
+       "/home/proto/.local/bin/lang-auto --now", { non_consuming = true })
+```
+
+`non_consuming` не даёт Hyprland проглотить клавишу — префикс доходит до herdr.
+`--now` не поднимает демон и не ждёт событий: читает `input:kb_layout`, если
+английская уже активна — выходит, иначе `switchxkblayout all <index>` (~100 мс).
+Раскладка остаётся английской, как после открытия терминала.
+
 Ручная проверка:
 
 ```bash
-~/.local/bin/lang-auto --once      # окружение и раскладки
+hyprctl switchxkblayout all 1 && ~/.local/bin/lang-auto --now   # ru -> us
+hyprctl binds -j | grep -A3 'префикса herdr'                    # бинд на месте, non_consuming
+```
+(нажатие самой клавиши эмуляция не проверяет: `wtype` не триггерит биндинги Hyprland)
+
+Ручная проверка:
 ~/.local/bin/lang-auto --dry-run   # что было бы переключено
 journalctl --user -u lang-auto.service -f
 ```

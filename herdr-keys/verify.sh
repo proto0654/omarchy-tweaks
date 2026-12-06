@@ -54,6 +54,25 @@ if [[ -f ${HERDR_CONFIG} ]]; then
   else
     say "OK   подписи не обрезаются в 64 знаках"
   fi
+  # так карта живёт в окне Quake-консоли: ~25 строк, без подсказок агентов
+  short="$(COLUMNS=64 LINES=26 "${ROOT_DIR}/herdr-keys" --once --short 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')"
+  short_lines=$(grep -c '' <<<"${short}")
+  if ((short_lines <= 26)); then
+    say "OK   короткая карта влезает в 26 строк (${short_lines})"
+  else
+    say "FAIL короткая карта занимает ${short_lines} строк при лимите 26"
+    fail=1
+  fi
+  if grep -q '…' <<<"${short}"; then
+    say "FAIL в короткой карте подписи обрезаются (…)"
+    fail=1
+  fi
+  if grep -q 'плагины' <<<"${short}"; then
+    say "OK   в короткой карте есть секция «плагины»"
+  else
+    say "FAIL в короткой карте нет секции «плагины»"
+    fail=1
+  fi
   for agent in codex hermes opencode; do
     if grep -qx " ${agent}" <<<"${map}"; then
       say "OK   секция ${agent} в карте"
@@ -104,9 +123,11 @@ if command -v herdr >/dev/null 2>&1; then
   fi
   if pgrep -x herdr >/dev/null 2>&1; then
     live=false
+    # ищем не текст на экране (он есть и в панели агента, где скрипт запускали),
+    # а сам процесс herdr-keys в пейне herdr
     for pane in $(herdr pane list 2>/dev/null |
       /usr/bin/python3 -c 'import json,sys; [print(p["pane_id"]) for p in json.load(sys.stdin)["result"]["panes"]]' 2>/dev/null); do
-      if herdr pane read "${pane}" --lines 60 2>/dev/null | grep -q 'клавиши herdr'; then
+      if herdr pane process-info --pane "${pane}" 2>/dev/null | grep -q 'herdr-keys'; then
         live=true
         live_pane=${pane}
         break
