@@ -34,10 +34,12 @@ cd ~/projects/omarchy-tweaks
 
 ./install.sh                  # lang-auto + user unit, включает службу
 ./install.sh --with-switcher  # скопировать сниппет switcher (см. ниже)
+./install.sh --with-scrolling # лента: скрипт ширины колонки + привязки в ~/.config/hypr
 ./install.sh --with-udev      # правило udev для hidraw (sudo)
 ./install.sh --with-keyd      # конфиг keyd для мыши (sudo, если keyd есть)
 ./install.sh --with-apps      # сортировка «Приложений» по частоте (клон дока)
 ./install.sh --with-telegram  # починить мини-апки Telegram (Wayland + NVIDIA)
+./install.sh --with-voice-duck  # пауза видео в Chrome на время диктовки
 ./install.sh --with-herdr-keys  # карта горячих клавиш herdr на виду
 ./install.sh --with-keymap-window  # карта клавиш herdr окном в Quake-консоли (SUPER + ~)
 ./install.sh --with-text-keys   # Ctrl+←/→, Ctrl+Z=undo, Alt+A/C/X в bash
@@ -56,9 +58,23 @@ cd ~/projects/omarchy-tweaks
 
 ### scrolling: управление лентой
 
-Добавьте содержимое `scrolling/bindings.snippet.lua` в `~/.config/hypr/bindings.lua`,
-а `scrolling/looknfeel.snippet.lua` — в `~/.config/hypr/looknfeel.lua`, затем
-выполните `hyprctl reload` и `hyprctl configerrors`. На этой машине они уже добавлены.
+Ставится установщиком:
+
+```bash
+./install.sh --with-scrolling      # скрипт в ~/.local/bin + блоки в ~/.config/hypr, hyprctl reload
+bash scrolling/verify.sh
+```
+
+Он кладёт `scrolling/hypr-scroll-size` в `~/.local/bin`, дописывает оба сниппета в
+`~/.config/hypr/{bindings,looknfeel}.lua` между маркерами `-- scrolling:begin/end` и не
+дублирует блок, если привязки уже вписаны руками (как на десктопе). `--uninstall
+--with-scrolling` снимает и блоки, и скрипт.
+
+Почему скрипт, а не голый `colresize`: `colresize` — сообщение только scrolling-layout,
+на tiled-воркспейсе оно молча ничего не делает. `hypr-scroll-size` сначала переключает
+воркспейс в `scrolling` (и запоминает это так же, как штатный переключатель режима), потом
+меняет ширину. Проверка это учитывает: если конфиг зовёт `colresize` напрямую, скрипт не
+требуется.
 `Super+Alt+W` переключает ширину активной колонки между 50% и 100%,
 `Super+Alt+V` меняет направление ленты между `right` и `down`. Бинды
 предназначены для рабочих пространств с layout `scrolling`; по умолчанию здесь

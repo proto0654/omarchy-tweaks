@@ -30,6 +30,8 @@ usage() {
                    (бинарь + строки для ~/.config/herdr/config.toml)
   --with-keymap-window  ставить herdr-keys-window: карта клавиш herdr отдельным
                    окном-шеллом в Quake-консоли на SUPER + ~
+  --with-scrolling   лента (scrolling): скрипт ширины колонки в ~/.local/bin и обе
+                    привязки в ~/.config/hypr маркерами (снимаются при --uninstall)
   --with-text-keys   привычные клавиши в bash: Ctrl+←/→, Ctrl+Backspace,
                    Ctrl+Z=undo, Alt+A/C/X для буфера обмена
   --uninstall      удалить lang-auto и сниппет; системные файлы удаляются
@@ -51,6 +53,7 @@ with_voice_duck=false
 with_herdr_keys=false
 with_keymap_window=false
 with_text_keys=false
+with_scrolling=false
 uninstall=false
 
 while (($#)); do
@@ -89,6 +92,9 @@ while (($#)); do
     --with-text-keys)
       with_text_keys=true
       ;;
+    --with-scrolling)
+      with_scrolling=true
+      ;;
     --uninstall)
       uninstall=true
       ;;
@@ -100,6 +106,41 @@ while (($#)); do
   esac
   shift
 done
+
+# Вставляет сниппет в hypr-конфиг между маркерами, если их ещё нет.
+apply_block() {
+  local file=$1 marker=$2 snippet=$3 already=${4:-}
+  [[ -f $file ]] || { printf 'предупреждение: нет %s\n' "$file" >&2; return 0; }
+  if grep -q -- "^-- ${marker}:begin" "$file"; then
+    printf '  %s: блок «%s» уже есть\n' "$file" "$marker"
+    return 0
+  fi
+  # Привязки могли быть вписаны руками раньше (как на десктопе): тогда блок не
+  # добавляем, иначе на одно действие окажется две привязки.
+  if [[ -n $already ]] && grep -q -- "$already" "$file" 2>/dev/null; then
+    printf '  %s: «%s» уже вписано руками, блок «%s» не добавляю\n' "$file" "$already" "$marker"
+    return 0
+  fi
+  if [[ ${dry_run} == true ]]; then
+    printf '  + дописать блок «%s» в %s\n' "$marker" "$file"
+    return 0
+  fi
+  { printf '\n-- %s:begin\n' "$marker"; cat "$snippet"; printf -- '-- %s:end\n' "$marker"; } >>"$file"
+  printf '  %s: блок «%s» добавлен\n' "$file" "$marker"
+}
+
+# Убирает блок маркеров (для --uninstall).
+remove_block() {
+  local file=$1 marker=$2
+  [[ -f $file ]] || return 0
+  grep -q -- "^-- ${marker}:begin" "$file" || return 0
+  if [[ ${dry_run} == true ]]; then
+    printf '  + убрать блок «%s» из %s\n' "$marker" "$file"
+    return 0
+  fi
+  sed -i "/^-- ${marker}:begin/,/^-- ${marker}:end/d" "$file"
+  printf '  %s: блок «%s» убран\n' "$file" "$marker"
+}
 
 run() {
   if [[ ${dry_run} == true ]]; then
@@ -132,6 +173,12 @@ if [[ ${uninstall} == true ]]; then
   run bash "${ROOT_DIR}/lang-auto/install.sh" "${lang_args[@]}"
 
   run rm -f "${HYPR_DIR}/bindings.snippet.lua"
+
+  if [[ ${with_scrolling} == true ]]; then
+    remove_block "${HYPR_DIR}/bindings.lua" scrolling
+    remove_block "${HYPR_DIR}/looknfeel.lua" scrolling
+    run rm -f "$HOME/.local/bin/hypr-scroll-size"
+  fi
 
   if [[ ${with_udev} == true ]]; then
     run_root rm -f /etc/udev/rules.d/99-input-kit.rules
@@ -207,6 +254,17 @@ if [[ ${with_switcher} == true ]]; then
   printf '\nВажно: сниппет не подключается автоматически.\n'
   printf 'Замените четыре press-строки в %s\n' "${HYPR_DIR}/bindings.lua"
   printf 'на содержимое %s и выполните: hyprctl reload\n' "${HYPR_DIR}/bindings.snippet.lua"
+fi
+
+if [[ ${with_scrolling} == true ]]; then
+  printf 'Ставлю scrolling: скрипт ширины колонки и привязки\n'
+  run install -Dm755 "${ROOT_DIR}/scrolling/hypr-scroll-size" "$HOME/.local/bin/hypr-scroll-size"
+  apply_block "${HYPR_DIR}/bindings.lua" scrolling "${ROOT_DIR}/scrolling/bindings.snippet.lua" 'SUPER + ALT + V'
+  apply_block "${HYPR_DIR}/looknfeel.lua" scrolling "${ROOT_DIR}/scrolling/looknfeel.snippet.lua" 'explicit_column_widths'
+  if command -v hyprctl >/dev/null 2>&1; then
+    run hyprctl reload >/dev/null 2>&1 || true
+  fi
+  printf 'Проверка: bash scrolling/verify.sh\n'
 fi
 
 if [[ ${with_udev} == true ]]; then

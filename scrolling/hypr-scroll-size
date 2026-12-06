@@ -1,0 +1,45 @@
+#!/bin/bash
+# Toggle the size of the focused scrolling column (50% <-> 100%).
+#
+# colresize is a message of the scrolling layout only: on a tiled or floating
+# workspace it answers "Unknown dwindle layoutmsg" and changes nothing. So the
+# workspace is switched to the scrolling layout first, and the change is saved
+# the same way omarchy-hyprland-workspace-layout-toggle saves it, so the
+# workspace keeps the layout across a config reload and a login.
+
+set -uo pipefail
+
+layout_dir="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/workspace-layouts"
+
+workspace=$(hyprctl activeworkspace -j | jq -r '.id') || exit 0
+# Special and named workspaces report a negative id and have no saved mode of
+# their own, so there is nothing to switch and nothing to remember.
+[[ $workspace =~ ^[0-9]+$ ]] && (( workspace >= 1 )) || exit 0
+
+# Ask the compositor, not the saved file: the two disagree as soon as a mode is
+# applied without going through the toggle script, and a stale "scrolling" file
+# made this script skip the switch and then resize nothing at all. A workspace
+# in the floating mode keeps whatever tiled layout it had, so its saved mode
+# wins over tiledLayout.
+layout_now() {
+  local saved
+  saved=$(sed -n 's/.*mode = "\([a-z]*\)".*/\1/p' "$layout_dir/$1.lua" 2>/dev/null)
+  if [[ $saved == floating ]]; then
+    echo floating
+    return
+  fi
+  hyprctl workspaces -j |
+    jq -r --arg id "$1" 'first(.[] | select((.id | tostring) == $id) | .tiledLayout) // empty'
+}
+
+if [[ "$(layout_now "$workspace")" != scrolling ]]; then
+  apply="o.workspace_mode({ workspace = \"$workspace\", mode = \"scrolling\" })"
+  hyprctl eval "$apply" >/dev/null 2>&1 || exit 1
+  if mkdir -p "$layout_dir"; then
+    printf '%s\n' "$apply" >"$layout_dir/$workspace.lua"
+  fi
+  omarchy-shell -q omarchy.workspaces refresh >/dev/null 2>&1
+  omarchy-shell -q omarchy.dock refresh >/dev/null 2>&1
+fi
+
+hyprctl dispatch 'hl.dsp.layout("colresize +conf")' >/dev/null
