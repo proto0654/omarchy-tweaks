@@ -30,7 +30,7 @@
 ## Быстрая установка
 
 ```bash
-cd ~/projects/omarchy-tweaks
+cd ~/Work/omarchy-tweaks
 
 ./install.sh                  # lang-auto + user unit, включает службу
 ./install.sh --with-switcher  # скопировать сниппет switcher (см. ниже)

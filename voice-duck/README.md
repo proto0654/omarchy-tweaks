@@ -30,7 +30,7 @@ producers ──► общий flock на $XDG_RUNTIME_DIR/voice-duck.lock ─�
 
 ```bash
 ./install.sh                      # отсюда
-bash ~/projects/omarchy-tweaks/install.sh --with-voice-duck   # или из корня репозитория
+bash ~/Work/omarchy-tweaks/install.sh --with-voice-duck   # или из корня репозитория
 ```
 
 ## Переключатель
