@@ -436,6 +436,17 @@ bash herdr-keys/verify.sh
 `[ui]`: второй `[keys]` ниже в файле — duplicate key, herdr такой конфиг
 отвергает.
 
+### Клавиша консоли — штатная
+
+`SUPER + ~` (он же `SUPER + grave`) не переопределяется: это стоковое
+`Toggle Quake console` из `default/hypr/bindings/tiling.lua`, привязанное **по коду
+клавиши** (`code:49`). Панели просто заранее лежат в `special:qconsole` (autostart
+запускает `keys-window --start` и `herdr-keys-window --start`), поэтому консоль
+открывается сразу с ними. Своя привязка на эту комбинацию не нужна: `rebind` по
+`grave` стоковый бинд по `code:49` не снимает, и получается «открылась и тут же
+закрылась». Клавиша карты herdr (`SUPER + ~`) — наоборот, привязана по `code:49`,
+чтобы заменить стоковое «перенести окно в консоль».
+
 ### Карта окном в Quake-консоли (`keymap-window/`)
 
 Панель внутри herdr не переживает `herdr server stop/start` (возвращается обычным
@@ -452,7 +463,10 @@ bash keymap-window/install.sh          # бинарь в ~/.local/bin/herdr-keys
 hl.exec_cmd("/home/proto/.local/bin/herdr-keys-window --start", { workspace = "special:qconsole silent" })
 
 -- ~/.config/hypr/bindings.lua: SUPER + ~ (то есть SUPER+SHIFT+`)
-o.rebind("SUPER + SHIFT + grave", "Клавиши herdr в консоли", "/home/proto/.local/bin/herdr-keys-window")
+-- Привязка идёт по коду клавиши: сток в 4.6 держит эту комбинацию как code:49,
+-- а rebind по keysym (grave) стоковый бинд не снимает — тогда срабатывают оба
+-- действия и консоль открывается и сразу закрывается.
+o.rebind("SUPER + SHIFT + code:49", "Клавиши herdr в консоли", "/home/proto/.local/bin/herdr-keys-window")
 ```
 
 `SUPER + ~` на этой клавише раньше держало стоковое «перенести окно в консоль» —

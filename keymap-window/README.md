@@ -27,13 +27,13 @@ bash keymap-window/install.sh --uninstall           # убрать бинарь
 hl.exec_cmd("/home/proto/.local/bin/herdr-keys-window --start", { workspace = "special:qconsole silent" })
 
 -- ~/.config/hypr/bindings.lua
-o.rebind("SUPER + SHIFT + grave", "Клавиши herdr в консоли", "/home/proto/.local/bin/herdr-keys-window")
+o.rebind("SUPER + SHIFT + code:49", "Клавиши herdr в консоли", "/home/proto/.local/bin/herdr-keys-window")
 ```
 
-`SUPER + SHIFT + grave` — это `SUPER + ~`, по коду клавиши (`grave`), поэтому
-работает и в русской раскладке. На этом сочетании у Omarchy раньше висело
-«перенести окно в консоль»; `o.rebind` заменяет его, чтобы одно нажатие делало
-одно действие. Вернуть сток: `hl.unbind("SUPER + SHIFT + grave")` и убрать
+`SUPER + SHIFT + code:49` — это `SUPER + ~`, по коду клавиши, поэтому
+работает и в русской раскладке. На этом сочетании у Omarchy висит
+«перенести окно в консоль», тоже по `code:49`; `o.rebind` заменяет его, чтобы одно нажатие делало
+одно действие. Вернуть сток: `hl.unbind("SUPER + SHIFT + code:49")` и убрать
 `o.rebind`.
 
 ## Режимы

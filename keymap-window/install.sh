@@ -49,5 +49,5 @@ printf '\nДве строки в %s (если их ещё нет):\n\n' "${HYPR_
 printf '%s\n' 'autostart.lua:'
 printf '%s\n' '  hl.exec_cmd("/home/'${USER}'/.local/bin/herdr-keys-window --start", { workspace = "special:qconsole silent" })'
 printf '\n%s\n' 'bindings.lua:'
-printf '%s\n' '  o.rebind("SUPER + SHIFT + grave", "Клавиши herdr в консоли", "/home/'${USER}'/.local/bin/herdr-keys-window")'
+printf '%s\n' '  o.rebind("SUPER + SHIFT + code:49", "Клавиши herdr в консоли", "/home/'${USER}'/.local/bin/herdr-keys-window")'
 printf '\nЗатем: hyprctl reload\n'

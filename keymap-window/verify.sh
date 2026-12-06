@@ -32,10 +32,10 @@ else
 fi
 
 if grep -q 'herdr-keys-window' "$BINDINGS" 2>/dev/null \
-  && grep -q 'SUPER + SHIFT + grave' "$BINDINGS" 2>/dev/null; then
+  && grep -q 'SUPER + SHIFT + code:49' "$BINDINGS" 2>/dev/null; then
   ok "bindings.lua: SUPER + ~ открывает карту в консоли"
 else
-  bad "в bindings.lua нет привязки SUPER + SHIFT + grave на herdr-keys-window"
+  bad "в bindings.lua нет привязки SUPER + SHIFT + code:49 на herdr-keys-window"
 fi
 
 # Окно печатает herdr-keys --short; проверяем, что карта собирается из config.toml.
