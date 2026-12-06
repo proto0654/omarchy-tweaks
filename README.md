@@ -8,7 +8,7 @@
 каталог со своим `install.sh`/`verify.sh`, общие скрипты в корне прогоняют их
 все. Части независимы: можно поставить одну.
 
-Девять частей:
+Десять частей:
 
 | Каталог | Задача | Что ставится |
 |---|---|---|
@@ -547,6 +547,55 @@ bash text-keys/verify.sh       # биндинги + 9 тестов в pty
 блок с маркером `# text-keys: ...`, повторный запуск ничего не дублирует. Тесты
 лежат в `text-keys/tests/readline-keys-test.py` — они поднимают настоящий bash в
 pty и шлют те же последовательности, что приходят из foot/herdr.
+
+## После обновления Omarchy
+
+Порядок один и тот же для любого обновления — сначала проверка, потом починка:
+
+```bash
+export HYPRLAND_INSTANCE_SIGNATURE=$(ls /run/user/1000/hypr | head -1) WAYLAND_DISPLAY=wayland-1
+bash verify.sh                        # все части: что живо после обновления
+bash apps-by-usage/stock-drift.sh check   # менялся ли стоковый док под клоном
+```
+
+`verify.sh` без сеансового окружения валит `lang-auto` и `switcher` — это не поломка
+твиков, а отсутствие `hyprctl`. Если `stock-drift.sh check` говорит, что сток изменился,
+клон надо переносить, а не патчить поверх: скопировать новый стоковый док, заново
+наложить твик, перегенерировать `AppGrid.patch`/`Dock.patch` и только потом
+`bash apps-by-usage/verify.sh`. Опорный слепок после удачного переноса обновляется
+`stock-drift.sh save`, раньше — нельзя.
+
+Отдельно стоит проверить конфликты биндов: после обновления сток добавляет новые
+привязки, и они могут лечь на твои. Команда, которая их находит:
+
+```bash
+hyprctl binds | python3 -c 'import sys,re,collections
+rows=[]
+for b in sys.stdin.read().split("\n\n"):
+    m=re.search(r"(?m)^\s*modmask: (\d+)",b); k=re.search(r"(?m)^\s*key: (.+)$",b)
+    d=re.search(r"(?m)^\s*description: (.*)$",b); fl=re.search(r"(?m)^\s*flags: (.*)$",b)
+    if m and k: rows.append((int(m[1]),k[1].strip().upper(),"release" in (fl[1] if fl else ""),d[1] if d else ""))
+c=collections.Counter((r[0],r[1],r[2]) for r in rows)
+[print(f"modmask={m} key={k} {\"release\" if r else \"press\"}: " + " | ".join(x[3] for x in rows if (x[0],x[1],x[2])==(m,k,r))) for (m,k,r),v in c.items() if v>1]'
+```
+
+Разбор на 4.6: `CTRL+SPACE` — намеренный (наш бинд `non_consuming`, сток получает клавишу
+тоже); пары `ALT+TAB` / `ALT+SHIFT+TAB` — дубли самого стока; `SUPER+SHIFT+M` —
+стоковая «Музыка» (`regions/global.lua`) против нашего `obs-memory`, тут нужен выбор
+владельца клавиши.
+
+Что 4.6 заменил и как это легло на твики (подробный разбор — `notes/omarchy-4.6-review.md`):
+
+| Замена в 4.6 | Состояние твиков |
+|---|---|
+| Nautilus → Folio («Files»), диалоги открытия/сохранения | правок под Nautilus не было; ассоциации `inode/directory` → `folio.desktop` |
+| Evince → Papers | `application/pdf` и `epub+zip` переставлены на `org.gnome.Papers.desktop` (были в Chrome) |
+| imv/mpv → Omaview | `image/*` и `video/*` → `omaview.desktop`; voice-duck по-прежнему паузит только Chrome, это осознанно |
+| док получил новые раскладку/видимость | `apps-by-usage` перенесён на сток 4.6 целиком, твик сортировки и `PointerMoveGate` сохранены |
+| `qtengine` вместо GTK-platform-theme для Qt | на Telegram это не влияет: там свой WebKitGTK-фикс (`telegram-webview`) |
+| расширения Chrome ставятся политикой | старые `--load-extension` не возвращаем; voice-duck работает через MPRIS |
+| масштаб мониторов переехал в панель и `~/.local/state/omarchy/monitors` | `monitors.lua` после миграции — стоковый шаблон, свой масштаб 1.25 живёт в состоянии панели |
+| масштаб панели: стоковая `omarchy display text size` пишет тот же `[font] base-size` | наш `omarchy-bar-scale` (сейчас 150%) и стоковый размер текста — один ключ, побеждает последний записавший |
 
 ## Скриншот-проверка (что должно быть видно)
 

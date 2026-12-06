@@ -83,10 +83,13 @@ for entry in re.split(r'(?m)(?=^bind[a-z]*$)', output):
     key = re.search(r'(?m)^\s*key: (.+)$', entry)
     if not (flags and mask and key):
         continue
+    # Hyprland used to say release in the header (bindr/bindrl); 0.56 prints every
+    # binding as plain `bind` and marks release, mouse and long-press in `flags:`.
+    released = 'r' in flags[1] or re.search(r'(?m)^\s*flags:.*\brelease\b', entry) is not None
     mask = int(mask[1])
     name = key[1].split('+')[-1].strip().upper()
     if mask in (1, 4, 8) and name in ('PAUSE', 'BREAK', 'XF86BREAK', 'CODE:127', 'CODE:419'):
-        found[(mask, name, 'r' in flags[1])] += 1
+        found[(mask, name, released)] += 1
 
 for (mask, name, release), count in (expected - found).items():
     print(f'FAIL: отсутствует привязка {name} (modmask={mask}, release={release})', file=sys.stderr)
