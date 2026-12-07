@@ -206,6 +206,29 @@ SHELL_SECTION = ("шелл / текст", [
 ])
 
 
+def copy_mode_section(prefix: str, short: bool) -> list[tuple[str, list[tuple[str, str]]]]:
+    """copy mode: клавиши живут внутри herdr, в config.toml их нет — пишем руками.
+
+    В низком окне консоли (--short) ужимаем до трёх строк: там каждый ряд на
+    счету, а в попапе карты помещается всё.
+    """
+    if short:
+        # консоль — 22 строки: copy mode ужимаем до одной строки, иначе
+        # перестают влезать «плагины» (проверка verify.sh держит 26 строк)
+        rows = [(f"{prefix}+[", "copy mode: v → y")]
+    else:
+        rows = [
+            (f"{prefix}+[", "войти в copy mode"),
+            ("v / Space", "выделение (V — строками)"),
+            ("hjkl  w/b/e  g/G", "движение"),
+            ("/ ?  затем n / N", "поиск"),
+            ("y / Enter", "копировать"),
+            ("q / Esc", "выйти без копирования"),
+            ("Ctrl+C", "копировать выделенное мышью"),
+        ]
+    return [("copy mode", rows)]
+
+
 def render(width: int, height: int, short: bool = False) -> str:
     try:
         data = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
@@ -215,9 +238,14 @@ def render(width: int, height: int, short: bool = False) -> str:
     prefix = human(first(keys.get("prefix")) or "ctrl+space", "")
     sections = collect(keys, prefix)
     if short:
-        # окно в консоли низкое (~25 строк): оставляем клавиши herdr и плагины,
-        # подсказки агентов и шелла остаются в полной карте (--once для попапа)
-        sections = [s for s in sections if s[0] != "herdr"]
+        # окно в консоли низкое (22 строки): оставляем клавиши herdr и плагины,
+        # подсказки агентов и шелла остаются в полной карте (--once для попапа).
+        # Порядок важности: агенты нужнее воркспейсов, а хвост обрезается.
+        sections = [s for s in sections if s[0] not in ("herdr", "воркспейсы")]
+        order = ["панели", "вкладки", "агенты"]
+        sections.sort(key=lambda s: order.index(s[0]) if s[0] in order else len(order))
+    # copy mode — сразу после панелей: это то, что ищут чаще всего
+    sections = sections[:1] + copy_mode_section(prefix, short) + sections[1:]
     sections = sections + plugin_sections(keys, prefix)
     if not short:
         sections = sections + agent_sections(prefix) + [SHELL_SECTION]

@@ -24,6 +24,10 @@ sidebar_max_width = 30
 agent_panel_sort = "priority"
 # различимые глифы статуса вместо цветных точек
 status_indicators = "symbols"
+# мышь в herdr (как tmux `set -g mouse on`)
+mouse_capture = true
+# выделение мышью НЕ копирует мгновенно: подсветка остаётся, копирует Ctrl+C
+copy_on_select = false
 
 # --- подтаблица [ui] ---
 # строка агента: кто и на какой вкладке, вторая строка — что делает

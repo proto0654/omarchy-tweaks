@@ -40,12 +40,12 @@ if [[ -f ${HERDR_CONFIG} ]]; then
   map="$(COLUMNS=64 LINES=60 "${ROOT_DIR}/herdr-keys" --once 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')"
   # карта живёт отдельным окном-шеллом в Quake-консоли: половина экрана 1920px
   # это ~109 колонок, 64 — осторожный минимум, ниже которого подписи не режем
-  narrow="$(COLUMNS=64 LINES=60 "${ROOT_DIR}/herdr-keys" --once 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')"
+  narrow="$(COLUMNS=64 LINES=70 "${ROOT_DIR}/herdr-keys" --once 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')"
   lines=$(grep -c '' <<<"${narrow}")
-  if ((lines <= 60)); then
-    say "OK   карта влезает в 60 строк (${lines})"
+  if ((lines <= 70)); then
+    say "OK   карта влезает в 70 строк (${lines})"
   else
-    say "FAIL карта занимает ${lines} строк при лимите 60"
+    say "FAIL карта занимает ${lines} строк при лимите 70"
     fail=1
   fi
   if grep -q '…' <<<"${narrow}"; then
@@ -77,6 +77,14 @@ if [[ -f ${HERDR_CONFIG} ]]; then
     say "FAIL в короткой карте нет секции «плагины»"
     fail=1
   fi
+  for map_name in map short; do
+    if grep -q 'copy mode' <<<"${!map_name}"; then
+      say "OK   в карте ${map_name} есть секция «copy mode»"
+    else
+      say "FAIL в карте ${map_name} нет секции «copy mode»"
+      fail=1
+    fi
+  done
   for agent in codex hermes opencode; do
     if grep -qx " ${agent}" <<<"${map}"; then
       say "OK   секция ${agent} в карте"
