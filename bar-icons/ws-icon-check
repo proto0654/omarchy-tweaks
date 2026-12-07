@@ -1,0 +1,122 @@
+#!/usr/bin/env python3
+"""Показывает, какой значок получит каждое открытое окно в баре (workspace-icons).
+
+Запуск: ws-icon-check            — по всем открытым окнам
+        ws-icon-check <класс>    — по одному классу окна
+
+Строки:
+  OK     класс → .desktop → имя иконки, всё сходится
+  ICON   запись есть, а иконки с таким именем в теме нет
+  CLASS  нет .desktop с таким StartupWMClass — в баре будет заглушка
+
+Починка CLASS: рядом с чужим .desktop положить свою запись
+(~/.local/share/applications/<имя>-bar-icon.desktop) с NoDisplay=true и
+StartupWMClass=<класс окна>; чужие .desktop не править — приложение может их
+перезаписывать при каждом запуске. Подробно: omarchy-tweaks/bar-icons/README.md
+"""
+
+import glob
+import json
+import os
+import subprocess
+import sys
+
+USER_APPS = os.path.expanduser("~/.local/share/applications")
+SYS_APPS = "/usr/share/applications"
+ICON_ROOTS = [
+    "/usr/share/icons",
+    os.path.expanduser("~/.local/share/icons"),
+    "/usr/share/pixmaps",
+]
+
+USAGE = __doc__.strip()
+
+
+def entries():
+    seen, out = set(), []
+    for d in (USER_APPS, SYS_APPS):
+        for f in sorted(glob.glob(d + "/*.desktop")):
+            base = os.path.basename(f)
+            if base in seen:
+                continue
+            seen.add(base)
+            icon = wm = ""
+            for line in open(f, errors="ignore"):
+                if line.startswith("Icon="):
+                    icon = line.split("=", 1)[1].strip()
+                elif line.startswith("StartupWMClass="):
+                    wm = line.split("=", 1)[1].strip()
+            out.append((base, os.path.splitext(base)[0], icon, wm))
+    return out
+
+
+def icon_ok(icon):
+    if not icon:
+        return False
+    if icon.startswith("/"):
+        return os.path.exists(icon)
+    for r in ICON_ROOTS:
+        for dirpath, _dirs, files in os.walk(r):
+            if any(f.rsplit(".", 1)[0] == icon for f in files):
+                return True
+    return False
+
+
+def live_classes():
+    env = dict(os.environ)
+    env.setdefault("XDG_RUNTIME_DIR", "/run/user/1000")
+    sig = glob.glob("/run/user/1000/hypr/*/")
+    if sig:
+        env.setdefault("HYPRLAND_INSTANCE_SIGNATURE", os.path.basename(sig[0].rstrip("/")))
+    return json.loads(
+        subprocess.run(["hyprctl", "clients", "-j"], env=env,
+                       capture_output=True, text=True, check=True).stdout
+    )
+
+
+def main(argv):
+    if argv and argv[0] in ("-h", "--help"):
+        print(USAGE)
+        return 0
+
+    only = argv[0].lower() if argv else None
+    try:
+        clients = live_classes()
+    except Exception as e:
+        print("не смог прочитать окна Hyprland:", e)
+        return 1
+
+    ents = entries()
+    bad = 0
+    checked = 0
+    for c in clients:
+        cls = c.get("class") or ""
+        if only is not None and cls.lower() != only:
+            continue
+        checked += 1
+        ws = (c.get("workspace") or {}).get("name", "?")
+        match = None
+        for base, stem, icon, wm in ents:
+            if stem.lower() == cls.lower() or (wm and wm.lower() == cls.lower()):
+                match = (base, icon)
+                break
+        if match and icon_ok(match[1]):
+            print(f"OK    ws {ws:<10} {cls:<28} → {match[0]}  [{match[1]}]")
+        elif match:
+            print(f"ICON  ws {ws:<10} {cls:<28} → {match[0]}  [{match[1]}] нет такой иконки")
+            bad += 1
+        else:
+            print(f"CLASS ws {ws:<10} {cls:<28} → нет .desktop с классом {cls}")
+            print(f"       рецепт: omarchy-tweaks/bar-icons/README.md (своя запись с NoDisplay=true)")
+            bad += 1
+
+    if only is not None and checked == 0:
+        print(f"окно с классом {only} сейчас не открыто")
+        return 1
+
+    print(f"\nокон: {checked}, требуют правки: {bad}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

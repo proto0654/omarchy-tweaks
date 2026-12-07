@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Установка omarchy-tweaks: lang-auto, сниппет switcher, файлы devices,
-# apps-by-usage (--with-apps), telegram-webview, voice-duck, herdr-keys и text-keys.
+# apps-by-usage (--with-apps), telegram-webview, voice-duck, herdr-keys,
+# text-keys и значки бара (--with-bar-icons).
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
@@ -34,9 +35,12 @@ usage() {
                     привязки в ~/.config/hypr маркерами (снимаются при --uninstall)
   --with-text-keys   привычные клавиши в bash: Ctrl+←/→, Ctrl+Backspace,
                    Ctrl+Z=undo, Alt+A/C/X для буфера обмена
+  --with-bar-icons   значки приложений в баре: записи .desktop под классы окон
+                   (incy, herdr) и скрипт ws-icon-check
   --all            включить все части, не зависящие от железа: switcher, scrolling,
-                   apps-by-usage, herdr-keys, keymap-window, text-keys, voice-duck (если
-                   есть Hermes). telegram-webview и udev/keyd — отдельными флагами
+                   apps-by-usage, herdr-keys, keymap-window, text-keys, bar-icons,
+                   voice-duck (если есть Hermes). telegram-webview и udev/keyd —
+                   отдельными флагами
   --uninstall      удалить lang-auto и сниппет; системные файлы удаляются
                    только вместе с --with-udev/--with-keyd
   --dry-run        показать команды, ничего не менять
@@ -56,6 +60,7 @@ with_voice_duck=false
 with_herdr_keys=false
 with_keymap_window=false
 with_text_keys=false
+with_bar_icons=false
 with_scrolling=false
 with_all=false
 uninstall=false
@@ -96,6 +101,9 @@ while (($#)); do
     --with-text-keys)
       with_text_keys=true
       ;;
+    --with-bar-icons)
+      with_bar_icons=true
+      ;;
     --with-scrolling)
       with_scrolling=true
       ;;
@@ -125,6 +133,7 @@ if [[ ${with_all} == true ]]; then
   with_herdr_keys=true
   with_keymap_window=true
   with_text_keys=true
+  with_bar_icons=true
 
   if command -v hermes >/dev/null 2>&1; then
     with_voice_duck=true
@@ -265,6 +274,14 @@ if [[ ${uninstall} == true ]]; then
     run bash "${ROOT_DIR}/voice-duck/install.sh" "${duck_args[@]}"
   fi
 
+  if [[ ${with_bar_icons} == true ]]; then
+    icons_args=(--uninstall)
+    if [[ ${dry_run} == true ]]; then
+      icons_args+=(--dry-run)
+    fi
+    run bash "${ROOT_DIR}/bar-icons/install.sh" "${icons_args[@]}"
+  fi
+
   printf 'Готово\n'
   exit 0
 fi
@@ -365,6 +382,15 @@ if [[ ${with_text_keys} == true ]]; then
     text_args+=(--dry-run)
   fi
   run bash "${ROOT_DIR}/text-keys/install.sh" "${text_args[@]}"
+fi
+
+if [[ ${with_bar_icons} == true ]]; then
+  printf 'Ставлю значки бара\n'
+  icons_args=()
+  if [[ ${dry_run} == true ]]; then
+    icons_args+=(--dry-run)
+  fi
+  run bash "${ROOT_DIR}/bar-icons/install.sh" "${icons_args[@]}"
 fi
 
 printf '\nГотово. Проверка всего: bash %s/verify.sh\n' "${ROOT_DIR}"

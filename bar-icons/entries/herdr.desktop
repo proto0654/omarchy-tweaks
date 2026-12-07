@@ -1,0 +1,13 @@
+[Desktop Entry]
+# Значок herdr в баре: herdr поднимает окно с app-id org.omarchy.herdr, а пакет
+# herdr (0.9.5) своего .desktop не ставит — без этой записи плагин рисует
+# заглушку application-x-executable.
+Type=Application
+Name=Herdr
+Comment=Terminal agent runtime
+Exec=herdr
+Icon=herdr-app
+Terminal=true
+Categories=Development;
+NoDisplay=true
+StartupWMClass=org.omarchy.herdr

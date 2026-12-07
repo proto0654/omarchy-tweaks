@@ -1,0 +1,16 @@
+[Desktop Entry]
+# Значок в баре (плагин lucasjr76.workspace-icons) для INCY.
+#
+# Почему отдельный файл, а не правка incy.desktop:
+# INCY - XWayland-приложение на Java, класс окна java-lang-Thread, а свой
+# ~/.local/share/applications/incy.desktop клиент перезаписывает при КАЖДОМ
+# запуске (StartupWMClass=incy возвращается через секунду после старта).
+# Этот файл клиент не трогает, поэтому значок не отваливается после ребута.
+Type=Application
+Name=INCY (icon)
+Comment=Window-class mapping for the bar icon
+Exec="/opt/incy/bin/incy" %u
+Icon=incy
+Terminal=false
+NoDisplay=true
+StartupWMClass=java-lang-Thread

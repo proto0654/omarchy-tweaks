@@ -8,7 +8,7 @@
 каталог со своим `install.sh`/`verify.sh`, общие скрипты в корне прогоняют их
 все. Части независимы: можно поставить одну.
 
-Десять частей:
+Одиннадцать частей:
 
 | Каталог | Задача | Что ставится |
 |---|---|---|
@@ -22,6 +22,7 @@
 | `herdr-keys/` | карта горячих клавиш herdr на виду: панель справа или попап | `~/.local/bin/herdr-keys`, строки для `~/.config/herdr/config.toml` |
 | `keymap-window/` | та же карта отдельным окном-шеллом во второй половине Quake-консоли (`SUPER + ~`) | `~/.local/bin/herdr-keys-window`, строки для `~/.config/hypr/{autostart,bindings}.lua` |
 | `text-keys/` | привычные клавиши редактирования строки в bash | `~/.config/text-keys/readline-keys.bash` + подключение из `~/.bashrc` |
+| `bar-icons/` | значки приложений в баре: своя запись `.desktop` там, где класс окна не совпадает | `.desktop` в `~/.local/share/applications`, `~/.local/bin/ws-icon-check` |
 
 Всё написано на python3 (stdlib) и bash. Внешние зависимости: `hyprctl`
 (есть в Hyprland) и опционально `keyd`. В `/usr/share/omarchy/` ничего не
@@ -44,6 +45,7 @@ cd ~/Work/omarchy-tweaks
 ./install.sh --with-herdr-keys  # карта горячих клавиш herdr на виду
 ./install.sh --with-keymap-window  # карта клавиш herdr окном в Quake-консоли (SUPER + ~)
 ./install.sh --with-text-keys   # Ctrl+←/→, Ctrl+Z=undo, Alt+A/C/X в bash
+./install.sh --with-bar-icons   # значки приложений в баре: записи .desktop + ws-icon-check
 ```
 
 `install.sh` понимает `--dry-run`, `--uninstall` и `--help`. Системные файлы
@@ -101,6 +103,7 @@ bash apps-by-usage/verify.sh -v
 bash telegram-webview/verify.sh
 bash herdr-keys/verify.sh
 bash text-keys/verify.sh
+bash bar-icons/verify.sh
 ```
 
 `keymap-window` своей проверки не имеет: окно проверяет `herdr-keys/verify.sh`
@@ -133,6 +136,11 @@ bash text-keys/verify.sh
 - `text-keys`: файл клавиш на месте и подключён из `~/.bashrc`, нужные биндинги
   живы в свежем `bash -ic`, плюс 9 проверок в pty — слово вперёд/назад,
   Ctrl+Backspace/Delete, undo, копирование строки, хвоста и вырезание.
+- `bar-icons`: каждая запись из `bar-icons/entries` установлена и совпадает с
+  репозиторием, `StartupWMClass` подтверждается открытым окном (иначе
+  предупреждение), иконка из `Icon=` находится в теме, `ws-icon-check` на месте.
+  Окна без своей записи печатаются предупреждениями — их набор зависит от того,
+  что открыто сейчас.
 
 ## 1. lang-auto
 
@@ -579,6 +587,66 @@ bash text-keys/verify.sh       # биндинги + 9 тестов в pty
 лежат в `text-keys/tests/readline-keys-test.py` — они поднимают настоящий bash в
 pty и шлют те же последовательности, что приходят из foot/herdr.
 
+## 9. bar-icons — значки приложений в баре
+
+Плагин бара `lucasjr76.workspace-icons` рисует рядом с номером воркспейса значки
+открытых приложений. Значок он ищет по **классу окна**: берёт `.desktop`, у
+которого `StartupWMClass` равен классу (или чей id совпадает с классом), и
+подставляет его `Icon=`. Не нашёл — рисует заглушку `application-x-executable`
+(в текущей теме это ромб: синий у активного воркспейса, серый у неактивных).
+
+Диагностика — `ws-icon-check` (ставится этой частью, лежит в `~/.local/bin`):
+
+```bash
+ws-icon-check              # по всем открытым окнам
+ws-icon-check java-lang-Thread   # по одному классу
+```
+
+`OK` — всё сходится; `ICON` — запись есть, а иконки с таким именем в теме нет;
+`CLASS` — `.desktop` с таким классом нет, в баре будет заглушка.
+
+**Правило: чужой `.desktop` не править.** Соблазн — дописать `StartupWMClass=`
+в `.desktop` самого приложения. Так делать нельзя: приложение может
+перезаписывать этот файл **при каждом запуске** и возвращать туда свой класс, а
+пакетный `.desktop` в `/usr/share/applications` перезапишет обновление пакета.
+Именно на этом сгорел первый фикс INCY: класс окна у него `java-lang-Thread`
+(XWayland-приложение на Java, AWT сам даёт такое имя), правка в `incy.desktop`
+жила до следующего старта клиента, и после ребута значок снова становился
+ромбом — со стороны это выглядело как «настройки сбились».
+
+Проверка, кто перезаписывает файл, — по времени: `stat -c '%y %n' файл` рядом с
+`ps -o lstart -p <pid>` приложения. Совпадает с моментом старта — файл
+генерируется приложением.
+
+Рецепт для нового приложения (подробно — `bar-icons/README.md`):
+
+1. Взять настоящий класс окна: `hyprctl clients -j` → `class`.
+2. Положить в `bar-icons/entries/` файл `<имя>.desktop` с `StartupWMClass=<класс>`,
+   `Icon=<иконка из темы>`, `NoDisplay=true` (запись не появится в меню и её не
+   увидит док, но Quickshell её индексирует и плагин находит по классу).
+3. `bash bar-icons/install.sh` → `bash bar-icons/verify.sh` → `ws-icon-check <класс>`.
+   Плагин следит за каталогом, значок перерисовывается сам; если нет —
+   `omarchy restart shell`.
+4. Убедиться глазами: `grim -o <монитор>` и кроп верхних 26 px.
+
+Что уже есть в репозитории:
+
+| Запись | Класс окна | Почему нужна |
+|---|---|---|
+| `incy-bar-icon.desktop` | `java-lang-Thread` | INCY перезаписывает свой `incy.desktop` при каждом запуске |
+| `herdr.desktop` | `org.omarchy.herdr` | пакет `herdr` своего `.desktop` не ставит, а окно поднимает со своим app-id |
+
+Окна спецворкспейсов (`org.omarchy.cheatsheet`, `org.omarchy.herdrkeys`,
+`org.omarchy.agent`) записей не требуют: в баре показываются только обычные
+воркспейсы, `ws-icon-check` печатает их как `CLASS` просто потому, что видит все
+окна.
+
+```bash
+bash bar-icons/install.sh      # записи .desktop + ~/.local/bin/ws-icon-check
+bash bar-icons/verify.sh
+bash bar-icons/install.sh --uninstall
+```
+
 ## После обновления Omarchy
 
 Порядок один и тот же для любого обновления — сначала проверка, потом починка:
@@ -587,6 +655,7 @@ pty и шлют те же последовательности, что прих�
 export HYPRLAND_INSTANCE_SIGNATURE=$(ls /run/user/1000/hypr | head -1) WAYLAND_DISPLAY=wayland-1
 bash verify.sh                        # все части: что живо после обновления
 bash apps-by-usage/stock-drift.sh check   # менялся ли стоковый док под клоном
+ws-icon-check                         # значки в баре: нет ли снова заглушек
 ```
 
 `verify.sh` без сеансового окружения валит `lang-auto` и `switcher` — это не поломка
@@ -685,6 +754,11 @@ getfacl -p /dev/hidraw0
 его. `Alt+A` кладёт всю строку в буфер (`wl-paste` показывает её), `Alt+X`
 вырезает строку целиком. `bash text-keys/verify.sh` печатает те же проверки.
 
+**Снимок 8 — значки приложений в баре.** Открыть INCY и herdr (или любой
+терминал herdr). Слева в баре рядом с номером воркспейса должны быть их значки,
+а не ромбы-заглушки. Текстом то же печатает `ws-icon-check`: у строк этих окон
+должно быть `OK`, а не `CLASS`.
+
 ## Ограничения
 
 - `lang-auto` не переключает раскладку для уже открытых окон: он реагирует
@@ -725,6 +799,7 @@ getfacl -p /dev/hidraw0
 ./install.sh --uninstall --with-telegram          # плюс убрать фикс мини-апок
 ./install.sh --uninstall --with-herdr-keys        # плюс убрать карту клавиш
 ./install.sh --uninstall --with-text-keys        # плюс вернуть ~/.bashrc как было
+./install.sh --uninstall --with-bar-icons        # плюс убрать записи значков бара
 ./install.sh --uninstall --with-udev --with-keyd  # плюс системные файлы
 ```
 
@@ -734,4 +809,6 @@ getfacl -p /dev/hidraw0
 `~/.config/herdr/config.toml` остаются — их нужно убрать руками, а висящую
 панель закрыть через `herdr pane close <PANE_ID>`.
 `--with-text-keys` убирает блок подключения из `~/.bashrc` (бэкап остаётся
-рядом) и сам файл клавиш.
+рядом) и сам файл клавиш. `--with-bar-icons` удаляет только свои записи
+`*.desktop` из `~/.local/share/applications` и `ws-icon-check`; чужие `.desktop`
+не трогает.
