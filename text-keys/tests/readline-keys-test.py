@@ -96,5 +96,11 @@ state = run([(b"rm -rf /tmp/x", 0.4), (b"\x1bx", 0.5), (DUMP, 0.4)])
 check("Alt+X копирует строку", clip() == "rm -rf /tmp/x", repr(clip()))
 check("Alt+X очищает строку", state == (0, ""), state)
 
+run([(b"one two three", 0.4), (b"\x1b[D" * 5, 0.2), (b"\x1b[1;2H", 0.5), (DUMP, 0.4)])
+check("SUPER+SHIFT+Home копирует от начала строки до курсора", clip() == "one two ", repr(clip()))
+
+run([(b"one two three", 0.4), (b"\x1b[D" * 5, 0.2), (b"\x1b[1;2F", 0.5), (DUMP, 0.4)])
+check("SUPER+SHIFT+End копирует от курсора до конца строки", clip() == "three", repr(clip()))
+
 print("\nитог:", "OK" if not fails else f"FAIL ({len(fails)}): {', '.join(fails)}")
 sys.exit(1 if fails else 0)

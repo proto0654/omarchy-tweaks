@@ -34,6 +34,11 @@ __tk_copy_all() {  # Alt+A — вся строка в буфер, строка �
   return 0
 }
 
+__tk_copy_head() {  # SUPER+SHIFT+Home — от начала строки до курсора
+  __tk_copy "${READLINE_LINE:0:READLINE_POINT}"
+  return 0
+}
+
 __tk_copy_tail() {  # Alt+C — от курсора до конца строки
   __tk_copy "${READLINE_LINE:READLINE_POINT}"
   return 0
@@ -49,3 +54,10 @@ __tk_cut_all() {  # Alt+X — вся строка в буфер и очистк�
 bind -x '"\ea": __tk_copy_all'
 bind -x '"\ec": __tk_copy_tail'
 bind -x '"\ex": __tk_cut_all'
+
+# --- SUPER+SHIFT+Home / SUPER+SHIFT+End: копия до края строки ---
+# В терминале выделение readline не рисуется, поэтому «выделить» заменено на
+# «скопировать в буфер»: до курсора (Home) и от курсора (End, он же Alt+C).
+# Ghostty отправляет для этой пары xterm-последовательности Shift+Home/End.
+bind -x '"\e[1;2H": __tk_copy_head'
+bind -x '"\e[1;2F": __tk_copy_tail'

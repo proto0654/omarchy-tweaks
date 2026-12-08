@@ -45,8 +45,18 @@ keybind = shift+end=adjust_selection:end_of_line
 
 `adjust_selection` ведёт себя как Shift+стрелки: **расширяет** уже существующее
 выделение (в документации Ghostty — «does nothing when there currently isn't
-one»), то есть сначала тянут мышью кусок, потом Shift+Home/End доводят его до
-края строки.
+one»), поэтому та же пара с `SUPER` делает то, что можно сделать без выделения:
+отдаёт приложению xterm-последовательности Shift+Home/End, а readline из части
+`text-keys` копирует по ним в буфер:
+
+```ini
+keybind = super+shift+home=csi:1;2H
+keybind = super+shift+end=csi:1;2F
+```
+
+`SUPER+SHIFT+Home` — от начала строки до курсора, `SUPER+SHIFT+End` — от курсора
+до конца (то же, что `Alt+C`). Привязки живут в `text-keys/readline-keys.bash`,
+pty-тесты части проверяют обе.
 
 ## Клавиша Menu и раскладка
 
