@@ -66,6 +66,13 @@ if command -v ghostty >/dev/null 2>&1; then
       fail=1
     fi
   done
+  if ghostty +list-keybinds 2>/dev/null | grep -q 'shift+home=adjust_selection:beginning_of_line' &&
+    ghostty +list-keybinds 2>/dev/null | grep -q 'shift+end=adjust_selection:end_of_line'; then
+    say "OK   Shift+Home/End тянут выделение (adjust_selection), а не листают вьюпорт"
+  else
+    say "FAIL Shift+Home/End не переопределены — Ghostty будет листать вьюпорт"
+    fail=1
+  fi
 else
   say "WARN ghostty не установлен — проверка конфига пропущена"
 fi

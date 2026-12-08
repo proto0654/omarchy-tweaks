@@ -32,6 +32,22 @@ Ctrl+Shift+V — это «м» (U+041C = 1052), привязка промахи�
 их отсутствие в выводе ничего не значит — проверять по файлу (`verify.sh`
 сравнивает сниппет с репозиторием через `cmp`).
 
+## Shift+Home / Shift+End
+
+По умолчанию Ghostty на этих клавишах листает вьюпорт (`shift+home=scroll_to_top`,
+`shift+end=scroll_to_bottom`) — в редакторе они ожидаются как «выделить до начала
+строки», поэтому сниппет ставит:
+
+```ini
+keybind = shift+home=adjust_selection:beginning_of_line
+keybind = shift+end=adjust_selection:end_of_line
+```
+
+`adjust_selection` ведёт себя как Shift+стрелки: **расширяет** уже существующее
+выделение (в документации Ghostty — «does nothing when there currently isn't
+one»), то есть сначала тянут мышью кусок, потом Shift+Home/End доводят его до
+края строки.
+
 ## Клавиша Menu и раскладка
 
 `context_menu=text:\x00` отдаёт NUL — тот же байт, что Ctrl+Space, то есть

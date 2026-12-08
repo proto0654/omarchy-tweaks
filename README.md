@@ -141,7 +141,8 @@ bash bar-icons/verify.sh
   Ctrl+Backspace/Delete, undo, копирование строки, хвоста и вырезание.
 - `terminal-keys`: сниппет на месте и совпадает с репозиторием (`cmp`), подключён
   из `~/.config/ghostty/config`, `ghostty +validate-config` проходит, привязка
-  `context_menu` видна в `ghostty +list-keybinds`, блок Menu есть в
+  `context_menu` видна в `ghostty +list-keybinds`, Shift+Home/End переопределены
+  на `adjust_selection` (иначе Ghostty листает вьюпорт), блок Menu есть в
   `~/.config/hypr/bindings.lua` и живой бинд `code:147` с `non_consuming` не
   пропал. Физические триггеры `KeyV`/`KeyC` `+list-keybinds` не печатает — они
   проверяются сравнением файла, а само нажатие проверяет человек.
@@ -669,7 +670,12 @@ bash bar-icons/install.sh --uninstall
    herdr, у которого включён kitty keyboard protocol, получает `CSI 1052;5u` и
    печатает в панель `[1052;5u` вместо вставки. Поэтому в сниппете физические
    `ctrl+shift+KeyV` / `ctrl+shift+KeyC` — дублировать по кириллице не нужно.
-2. **Клавиша Menu** (префикс herdr). В foot это был `[text-bindings] \x00=Menu`;
+2. **Shift+Home / Shift+End.** По умолчанию Ghostty на них листает вьюпорт
+   (`scroll_to_top` / `scroll_to_bottom`) — отсюда «не работают». В сниппете они
+   тянут выделение до начала/конца строки (`adjust_selection:beginning_of_line`
+   / `end_of_line`), как Shift+стрелки: выделение не создаётся, а расширяется,
+   поэтому сначала мышью выделяют кусок текста.
+3. **Клавиша Menu** (префикс herdr). В foot это был `[text-bindings] \x00=Menu`;
    у Ghostty имя клавиши — `context_menu` (`menu`, `Menu`, `contextmenu`,
    `key_menu` дают `InvalidFormat`), действие — `text:\x00`, то есть NUL = тот
    же байт, что Ctrl+Space. Плюс блок в `~/.config/hypr/bindings.lua`, который на
