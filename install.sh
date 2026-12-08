@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Установка omarchy-tweaks: lang-auto, сниппет switcher, файлы devices,
 # apps-by-usage (--with-apps), telegram-webview, voice-duck, herdr-keys,
-# text-keys, terminal-keys и значки бара (--with-bar-icons).
+# text-keys, terminal-keys, agent-terminals и значки бара (--with-bar-icons).
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
@@ -39,10 +39,12 @@ usage() {
                    копирование в любой раскладке, клавиша Menu = префикс herdr
   --with-bar-icons   значки приложений в баре: записи .desktop под классы окон
                    (incy, herdr) и скрипт ws-icon-check
+  --with-agent-terminals  правило для агентов (opencode, Codex, Hermes): серверы
+                   и watcher'ы запускаются в панели herdr, а не в невидимом фоне
   --all            включить все части, не зависящие от железа: switcher, scrolling,
                    apps-by-usage, herdr-keys, keymap-window, text-keys, terminal-keys,
-                   bar-icons, voice-duck (если есть Hermes). telegram-webview и udev/keyd —
-                   отдельными флагами
+                   agent-terminals, bar-icons, voice-duck (если есть Hermes).
+                   telegram-webview и udev/keyd — отдельными флагами
   --uninstall      удалить lang-auto и сниппет; системные файлы удаляются
                    только вместе с --with-udev/--with-keyd
   --dry-run        показать команды, ничего не менять
@@ -64,6 +66,7 @@ with_keymap_window=false
 with_text_keys=false
 with_terminal_keys=false
 with_bar_icons=false
+with_agent_terminals=false
 with_scrolling=false
 with_all=false
 uninstall=false
@@ -110,6 +113,9 @@ while (($#)); do
     --with-bar-icons)
       with_bar_icons=true
       ;;
+    --with-agent-terminals)
+      with_agent_terminals=true
+      ;;
     --with-scrolling)
       with_scrolling=true
       ;;
@@ -140,6 +146,7 @@ if [[ ${with_all} == true ]]; then
   with_keymap_window=true
   with_text_keys=true
   with_terminal_keys=true
+  with_agent_terminals=true
   with_bar_icons=true
 
   if command -v hermes >/dev/null 2>&1; then
@@ -297,6 +304,14 @@ if [[ ${uninstall} == true ]]; then
     run bash "${ROOT_DIR}/bar-icons/install.sh" "${icons_args[@]}"
   fi
 
+  if [[ ${with_agent_terminals} == true ]]; then
+    agents_args=(--uninstall)
+    if [[ ${dry_run} == true ]]; then
+      agents_args+=(--dry-run)
+    fi
+    run bash "${ROOT_DIR}/agent-terminals/install.sh" "${agents_args[@]}"
+  fi
+
   printf 'Готово\n'
   exit 0
 fi
@@ -415,6 +430,15 @@ if [[ ${with_bar_icons} == true ]]; then
     icons_args+=(--dry-run)
   fi
   run bash "${ROOT_DIR}/bar-icons/install.sh" "${icons_args[@]}"
+fi
+
+if [[ ${with_agent_terminals} == true ]]; then
+  printf 'Ставлю agent-terminals: правило агентов про herdr\n'
+  agents_args=()
+  if [[ ${dry_run} == true ]]; then
+    agents_args+=(--dry-run)
+  fi
+  run bash "${ROOT_DIR}/agent-terminals/install.sh" "${agents_args[@]}"
 fi
 
 printf '\nГотово. Проверка всего: bash %s/verify.sh\n' "${ROOT_DIR}"

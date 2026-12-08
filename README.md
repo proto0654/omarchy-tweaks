@@ -8,7 +8,7 @@
 каталог со своим `install.sh`/`verify.sh`, общие скрипты в корне прогоняют их
 все. Части независимы: можно поставить одну.
 
-Двенадцать частей:
+Тринадцать частей:
 
 | Каталог | Задача | Что ставится |
 |---|---|---|
@@ -23,6 +23,7 @@
 | `keymap-window/` | та же карта отдельным окном-шеллом во второй половине Quake-консоли (`SUPER + ~`) | `~/.local/bin/herdr-keys-window`, строки для `~/.config/hypr/{autostart,bindings}.lua` |
 | `text-keys/` | привычные клавиши редактирования строки в bash | `~/.config/text-keys/readline-keys.bash` + подключение из `~/.bashrc` |
 | `terminal-keys/` | привычные клавиши терминала Ghostty: вставка/копирование в любой раскладке, Menu = префикс herdr | `~/.config/ghostty/conf.d/terminal-keys.conf` + строка подключения и блок в `~/.config/hypr/bindings.lua` |
+| `agent-terminals/` | правило для агентов: серверы, watcher'ы и тесты запускаются в панели herdr, а не в невидимом фоне | блок-маркер в `~/.config/opencode/AGENTS.md`, `~/.codex/AGENTS.md`, `~/.hermes/SOUL.md` |
 | `bar-icons/` | значки приложений в баре: своя запись `.desktop` там, где класс окна не совпадает | `.desktop` в `~/.local/share/applications`, `~/.local/bin/ws-icon-check` |
 
 Всё написано на python3 (stdlib) и bash. Внешние зависимости: `hyprctl`
@@ -47,6 +48,7 @@ cd ~/Work/omarchy-tweaks
 ./install.sh --with-keymap-window  # карта клавиш herdr окном в Quake-консоли (SUPER + ~)
 ./install.sh --with-text-keys   # Ctrl+←/→, Ctrl+Z=undo, Alt+A/C/X в bash
 ./install.sh --with-terminal-keys  # вставка/копирование в любой раскладке, Menu = префикс herdr
+./install.sh --with-agent-terminals  # правило агентов: долгие процессы — в панели herdr
 ./install.sh --with-bar-icons   # значки приложений в баре: записи .desktop + ws-icon-check
 ```
 
@@ -106,6 +108,7 @@ bash telegram-webview/verify.sh
 bash herdr-keys/verify.sh
 bash text-keys/verify.sh
 bash terminal-keys/verify.sh
+bash agent-terminals/verify.sh
 bash bar-icons/verify.sh
 ```
 
@@ -148,6 +151,10 @@ bash bar-icons/verify.sh
   `~/.config/hypr/bindings.lua` и живой бинд `code:147` с `non_consuming` не
   пропал. Физические триггеры `KeyV`/`KeyC` `+list-keybinds` не печатает — они
   проверяются сравнением файла, а само нажатие проверяет человек.
+- `agent-terminals`: блок правила есть в `~/.config/opencode/AGENTS.md`,
+  `~/.codex/AGENTS.md` и `~/.hermes/SOUL.md`, блок между маркерами совпадает с
+  `agent-workflow.md` (`diff`), `herdr` есть в `PATH`; запуск из панели herdr
+  (`HERDR_ENV=1`) печатается отдельной строкой.
 - `bar-icons`: каждая запись из `bar-icons/entries` установлена и совпадает с
   репозиторием, `StartupWMClass` подтверждается открытым окном (иначе
   предупреждение), иконка из `Icon=` находится в теме, `ws-icon-check` на месте.
@@ -702,6 +709,48 @@ Omarchy рядом держит свои копии в `~/.local/state/omarchy/c
 автоматика проверить не может — `wtype` на этой машине выходит с кодом 0 и не
 доставляет ничего ни в foot, ни в Ghostty, поэтому Ctrl+Shift+V в русской
 раскладке и клавишу Menu проверяет человек.
+
+## 11. agent-terminals — агенты не прячут терминалы
+
+Агент по умолчанию уводит dev-сервер, watcher или длинный тест в фон: `&`,
+`nohup`, detached `tmux` или фоновый shell харнесса. На этой машине всё
+смотрится в herdr, поэтому такой запуск — «сделал и спрятал»: процесс жив, а
+окна нет. Твик ставит общее правило в глобальные инструкции агентов и держит
+его блоком между маркерами `<!-- agent-terminals:begin/end -->`, остальной текст
+файлов не трогая:
+
+| Файл | Кто читает |
+|---|---|
+| `~/.config/opencode/AGENTS.md` | opencode — глобальные инструкции для всех проектов |
+| `~/.codex/AGENTS.md` | Codex — глобальные инструкции для всех проектов |
+| `~/.hermes/SOUL.md` | Hermes — блок в конце SOUL.md |
+
+Hermes **не** читает `~/.codex/AGENTS.md`: его `agent/AGENTS.md` прямо требует
+не подмешивать `~/.codex/AGENTS.md` и `~/.claude/CLAUDE.md` извне рабочего
+каталога, а глобальные правила у него — `SOUL.md` в `$HERMES_HOME`. Поэтому
+правило дублируется в три файла, а не в один.
+
+Что именно требует правило (источник — `agent-terminals/agent-workflow.md`,
+по-английски, потому что это текст инструкции модели):
+
+- серверу — своя вкладка herdr (`herdr tab create … --no-focus`, затем
+  `herdr pane run`), короткой задаче — сплит в текущей; пользователю сообщается,
+  где это живёт (метка вкладки, pane id, порт);
+- никаких `&`, `nohup`, `setsid`, detached `tmux`/`screen` и фоновых shell'ов
+  харнесса — herdr единственный мультиплексор;
+- сначала проверяется порт (`ss -ltnp`): слушатель значит сервис уже поднят и
+  его надо переиспользовать, а не запускать второй; чужой процесс не убивается
+  без спроса.
+
+```bash
+agent-terminals/install.sh            # блок в три файла, бэкапы .bak-<дата>
+bash agent-terminals/verify.sh        # блоки на месте и совпадают с источником
+agent-terminals/install.sh --uninstall
+```
+
+Повторный запуск идемпотентен: блок перезаписывается, при отсутствии изменений
+печатается «уже актуален». `--uninstall` удаляет только блок; файл, состоявший
+из одного блока (как `AGENTS.md`, который ставит этот твик), удаляется целиком.
 
 ## После обновления Omarchy
 

@@ -21,6 +21,7 @@ usage() {
   scrolling/verify.sh — привязки и конфиг ленты в живом Hyprland;
   text-keys/verify.sh — клавиши строки в bash: биндинги и тесты в pty;
   terminal-keys/verify.sh — клавиши терминала Ghostty: физические триггеры, Menu-префикс;
+  agent-terminals/verify.sh — блок правила в AGENTS.md opencode/Codex и SOUL.md Hermes;
   bar-icons/verify.sh — записи .desktop для значков приложений в баре.
 
 Масштаб дока после обновления отдельно:
@@ -76,6 +77,7 @@ run_part keymap-window
 run_part scrolling
 run_part text-keys
 run_part terminal-keys
+run_part agent-terminals
 run_part bar-icons
 
 if [[ ${live} == true ]]; then
