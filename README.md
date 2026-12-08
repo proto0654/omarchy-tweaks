@@ -142,7 +142,9 @@ bash bar-icons/verify.sh
 - `terminal-keys`: сниппет на месте и совпадает с репозиторием (`cmp`), подключён
   из `~/.config/ghostty/config`, `ghostty +validate-config` проходит, привязка
   `context_menu` видна в `ghostty +list-keybinds`, Shift+Home/End переопределены
-  на `adjust_selection` (иначе Ghostty листает вьюпорт), блок Menu есть в
+  на `adjust_selection` (иначе Ghostty листает вьюпорт), `clip-img` установлен,
+  совпадает с репозиторием и сохраняет картинку из буфера (если она там есть —
+  иначе предупреждение), блок Menu есть в
   `~/.config/hypr/bindings.lua` и живой бинд `code:147` с `non_consuming` не
   пропал. Физические триггеры `KeyV`/`KeyC` `+list-keybinds` не печатает — они
   проверяются сравнением файла, а само нажатие проверяет человек.
@@ -687,6 +689,13 @@ terminal-keys/install.sh            # сниппет + строка подклю
 bash terminal-keys/verify.sh        # файл, валидация, живой бинд
 terminal-keys/install.sh --uninstall
 ```
+
+**Скриншот из буфера.** Терминал вставляет только текст, поэтому `image/png`
+без текстового типа не вставляется вообще. `clip-img` (ставится этой же частью в
+`~/.local/bin`) сохраняет картинку в `~/Pictures/screens` и кладёт в буфер её
+**путь** — дальше `Ctrl+Shift+V` печатает путь, который агент прочитает сам.
+Omarchy рядом держит свои копии в `~/.local/state/omarchy/clipboard-images/`
+(имя — sha256, 0600).
 
 Живое окно Ghostty подхватывает клавиши после reload (`Ctrl+Shift+,`). Нажатие
 автоматика проверить не может — `wtype` на этой машине выходит с кодом 0 и не

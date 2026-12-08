@@ -14,6 +14,7 @@ readonly GHOSTTY_CONFIG="${CONF_DIR}/ghostty/config"
 readonly HYPR_BINDINGS="${CONF_DIR}/hypr/bindings.lua"
 readonly INCLUDE_LINE='config-file = ?"~/.config/ghostty/conf.d/terminal-keys.conf"'
 readonly LANG_AUTO="${HOME}/.local/bin/lang-auto"
+readonly CLIP_IMG="${HOME}/.local/bin/clip-img"
 readonly MARKER="terminal-keys"
 
 usage() {
@@ -22,7 +23,7 @@ usage() {
 
 использование: install.sh [параметры]
 
-  --uninstall  убрать сниппет, строку подключения и блок из bindings.lua
+  --uninstall  убрать сниппет, строку подключения, блок из bindings.lua и clip-img
   --dry-run    показать команды, ничего не менять
   -h, --help   показать эту справку
 
@@ -154,16 +155,20 @@ if [[ ${uninstall} == true ]]; then
   remove_include_block
   remove_hypr_block
   run rm -f "${SNIPPET}"
+  run rm -f "${CLIP_IMG}"
   reload_hypr
-  printf 'terminal-keys удалён; сниппет и блоки сняты\n'
+  printf 'terminal-keys удалён; сниппет, блоки и clip-img сняты\n'
   exit 0
 fi
 
 printf 'Ставлю %s\n' "${SNIPPET}"
 run install -Dm644 "${ROOT_DIR}/keys.conf" "${SNIPPET}"
+printf 'Ставлю %s (картинка из буфера → путь в буфере)\n' "${CLIP_IMG}"
+run install -Dm755 "${ROOT_DIR}/clip-img" "${CLIP_IMG}"
 add_include_block
 add_hypr_block
 reload_hypr
 
 printf '\nГотово. Проверка: bash %s/verify.sh\n' "${ROOT_DIR}"
 printf 'Живое окно Ghostty подхватит клавиши после reload: Ctrl+Shift+,\n'
+printf 'Скриншот в буфере: clip-img → путь в буфере → Ctrl+Shift+V\n'

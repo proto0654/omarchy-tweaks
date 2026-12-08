@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# clip-img: положить картинку из буфера обмена файлом и отдать в буфер её путь.
+#
+# Терминал умеет вставлять только текст: если в буфере лежит image/png без
+# текстового типа, Ctrl+Shift+V не вставляет ничего («скриншот не появляется»).
+# Агентам и TUI нужен путь к файлу, который они прочитают сами — скрипт
+# сохраняет картинку в ~/Pictures/screens и кладёт путь в буфер, после чего
+# обычная вставка Ctrl+Shift+V печатает путь.
+#
+# Использование: clip-img [--no-copy] [--dir КАТАЛОГ]
+set -euo pipefail
+
+dir="${CLIP_IMG_DIR:-${HOME}/Pictures/screens}"
+copy=true
+
+while (($#)); do
+  case "$1" in
+    --no-copy) copy=false ;;
+    --dir)
+      [[ -n ${2:-} ]] || { printf 'clip-img: --dir требует каталог\n' >&2; exit 2; }
+      dir=$2
+      shift
+      ;;
+    -h | --help)
+      sed -n '2,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      printf 'clip-img: неизвестный аргумент: %s\n' "$1" >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
+
+if ! command -v wl-paste >/dev/null 2>&1; then
+  printf 'clip-img: нет wl-paste (пакет wl-clipboard)\n' >&2
+  exit 1
+fi
+
+types="$(wl-paste --list-types 2>/dev/null || true)"
+mime="$(printf '%s\n' "${types}" | grep -m1 '^image/' || true)"
+if [[ -z ${mime} ]]; then
+  printf 'clip-img: в буфере нет картинки (типы: %s)\n' "${types//$'\n'/ }" >&2
+  exit 1
+fi
+
+ext=${mime#image/}
+ext=${ext%%+*}   # image/svg+xml -> svg
+mkdir -p "${dir}"
+file="${dir}/clip-$(date +%Y%m%d-%H%M%S).${ext}"
+
+wl-paste --type "${mime}" >"${file}"
+chmod 600 "${file}"
+
+if [[ ${copy} == true ]]; then
+  printf '%s' "${file}" | wl-copy
+  printf 'путь в буфере — вставьте Ctrl+Shift+V\n' >&2
+fi
+printf '%s\n' "${file}"

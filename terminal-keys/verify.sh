@@ -77,6 +77,38 @@ else
   say "WARN ghostty не установлен — проверка конфига пропущена"
 fi
 
+if bash -n "${ROOT_DIR}/clip-img"; then
+  say "OK   синтаксис clip-img"
+else
+  say "FAIL синтаксис clip-img"
+  fail=1
+fi
+
+clip_img="${HOME}/.local/bin/clip-img"
+if [[ -x ${clip_img} ]]; then
+  if cmp -s "${ROOT_DIR}/clip-img" "${clip_img}"; then
+    say "OK   ${clip_img} совпадает с репозиторием"
+  else
+    say "FAIL ${clip_img} отличается от terminal-keys/clip-img — переустановите часть"
+    fail=1
+  fi
+  probe_dir="$(mktemp -d)"
+  if types="$(wl-paste --list-types 2>/dev/null || true)" && printf '%s\n' "${types}" | grep -q '^image/'; then
+    if out="$("${clip_img}" --no-copy --dir "${probe_dir}" 2>/dev/null)" && [[ -s ${out} ]]; then
+      say "OK   clip-img сохранил картинку из буфера ($(wc -c <"${out}") байт)"
+    else
+      say "FAIL clip-img не смог сохранить картинку из буфера"
+      fail=1
+    fi
+  else
+    say "WARN в буфере нет картинки — живой прогон clip-img пропущен"
+  fi
+  rm -rf "${probe_dir}"
+else
+  say "FAIL нет ${clip_img} — запустите terminal-keys/install.sh"
+  fail=1
+fi
+
 if [[ -f ${HYPR_BINDINGS} ]] && grep -q -- "^-- ${MARKER}:begin" "${HYPR_BINDINGS}"; then
   say "OK   блок Menu в ${HYPR_BINDINGS}"
 else
