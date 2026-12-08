@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Установка omarchy-tweaks: lang-auto, сниппет switcher, файлы devices,
 # apps-by-usage (--with-apps), telegram-webview, voice-duck, herdr-keys,
-# text-keys и значки бара (--with-bar-icons).
+# text-keys, terminal-keys и значки бара (--with-bar-icons).
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
@@ -35,11 +35,13 @@ usage() {
                     привязки в ~/.config/hypr маркерами (снимаются при --uninstall)
   --with-text-keys   привычные клавиши в bash: Ctrl+←/→, Ctrl+Backspace,
                    Ctrl+Z=undo, Alt+A/C/X для буфера обмена
+  --with-terminal-keys  привычные клавиши терминала Ghostty: вставка и
+                   копирование в любой раскладке, клавиша Menu = префикс herdr
   --with-bar-icons   значки приложений в баре: записи .desktop под классы окон
                    (incy, herdr) и скрипт ws-icon-check
   --all            включить все части, не зависящие от железа: switcher, scrolling,
-                   apps-by-usage, herdr-keys, keymap-window, text-keys, bar-icons,
-                   voice-duck (если есть Hermes). telegram-webview и udev/keyd —
+                   apps-by-usage, herdr-keys, keymap-window, text-keys, terminal-keys,
+                   bar-icons, voice-duck (если есть Hermes). telegram-webview и udev/keyd —
                    отдельными флагами
   --uninstall      удалить lang-auto и сниппет; системные файлы удаляются
                    только вместе с --with-udev/--with-keyd
@@ -60,6 +62,7 @@ with_voice_duck=false
 with_herdr_keys=false
 with_keymap_window=false
 with_text_keys=false
+with_terminal_keys=false
 with_bar_icons=false
 with_scrolling=false
 with_all=false
@@ -101,6 +104,9 @@ while (($#)); do
     --with-text-keys)
       with_text_keys=true
       ;;
+    --with-terminal-keys)
+      with_terminal_keys=true
+      ;;
     --with-bar-icons)
       with_bar_icons=true
       ;;
@@ -133,6 +139,7 @@ if [[ ${with_all} == true ]]; then
   with_herdr_keys=true
   with_keymap_window=true
   with_text_keys=true
+  with_terminal_keys=true
   with_bar_icons=true
 
   if command -v hermes >/dev/null 2>&1; then
@@ -248,6 +255,14 @@ if [[ ${uninstall} == true ]]; then
       text_args+=(--dry-run)
     fi
     run bash "${ROOT_DIR}/text-keys/install.sh" "${text_args[@]}"
+  fi
+
+  if [[ ${with_terminal_keys} == true ]]; then
+    term_args=(--uninstall)
+    if [[ ${dry_run} == true ]]; then
+      term_args+=(--dry-run)
+    fi
+    run bash "${ROOT_DIR}/terminal-keys/install.sh" "${term_args[@]}"
   fi
 
   if [[ ${with_keymap_window} == true ]]; then
@@ -382,6 +397,15 @@ if [[ ${with_text_keys} == true ]]; then
     text_args+=(--dry-run)
   fi
   run bash "${ROOT_DIR}/text-keys/install.sh" "${text_args[@]}"
+fi
+
+if [[ ${with_terminal_keys} == true ]]; then
+  printf 'Устанавливаю terminal-keys\n'
+  term_args=()
+  if [[ ${dry_run} == true ]]; then
+    term_args+=(--dry-run)
+  fi
+  run bash "${ROOT_DIR}/terminal-keys/install.sh" "${term_args[@]}"
 fi
 
 if [[ ${with_bar_icons} == true ]]; then

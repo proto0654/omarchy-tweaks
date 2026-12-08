@@ -20,6 +20,7 @@ usage() {
   keymap-window/verify.sh — окно карты в Quake-консоли (бинарь, автозапуск, SUPER + ~);
   scrolling/verify.sh — привязки и конфиг ленты в живом Hyprland;
   text-keys/verify.sh — клавиши строки в bash: биндинги и тесты в pty;
+  terminal-keys/verify.sh — клавиши терминала Ghostty: физические триггеры, Menu-префикс;
   bar-icons/verify.sh — записи .desktop для значков приложений в баре.
 
 Масштаб дока после обновления отдельно:
@@ -74,6 +75,7 @@ run_part herdr-keys
 run_part keymap-window
 run_part scrolling
 run_part text-keys
+run_part terminal-keys
 run_part bar-icons
 
 if [[ ${live} == true ]]; then

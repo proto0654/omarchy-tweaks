@@ -1,0 +1,64 @@
+# terminal-keys
+
+Привычные клавиши терминала: вставка и копирование работают в любой раскладке,
+клавиша **Menu** отдаёт herdr префикс, как это было в foot.
+
+Ставится:
+
+| Что | Куда |
+|---|---|
+| сниппет привязок | `~/.config/ghostty/conf.d/terminal-keys.conf` |
+| строка подключения внутри маркеров `# terminal-keys:begin/end` | `~/.config/ghostty/config` |
+| блок `-- terminal-keys:begin/end` | `~/.config/hypr/bindings.lua` |
+
+```bash
+terminal-keys/install.sh      # поставить
+bash terminal-keys/verify.sh  # проверить
+terminal-keys/install.sh --uninstall
+```
+
+## Зачем физические клавиши
+
+Ghostty сверяет триггер `ctrl+shift+v` с **символом**, который даёт раскладка (в
+его документации: «these are impacted by keyboard layouts»), а `KeyV` — с
+физической клавишей «regardless of the keyboard layout». В русской раскладке
+Ctrl+Shift+V — это «м» (U+041C = 1052), привязка промахивается, и так как herdr
+включает kitty keyboard protocol, клавиша приходит к нему как `CSI 1052;5u` и
+печатается в панель текстом `[1052;5u` вместо вставки. Поэтому в сниппете
+`ctrl+shift+KeyV` / `ctrl+shift+KeyC`, а не буквы.
+
+Дублировать привязки по кириллице не нужно: физический код не зависит от
+раскладки. `ghostty +list-keybinds` физические триггеры **не печатает**, так что
+их отсутствие в выводе ничего не значит — проверять по файлу (`verify.sh`
+сравнивает сниппет с репозиторием через `cmp`).
+
+## Клавиша Menu и раскладка
+
+`context_menu=text:\x00` отдаёт NUL — тот же байт, что Ctrl+Space, то есть
+префикс herdr. Имя клавиши у Ghostty именно `ContextMenu`/`context_menu`:
+`menu`, `Menu`, `contextmenu`, `key_menu` дают `InvalidFormat` (быстрая проверка
+кандидата — `ghostty +validate-config --config-file=<файл>`).
+
+Префиксные комбинации herdr сверяет с латинскими буквами, поэтому на само
+нажатие префикса включается английская раскладка. Для Ctrl+Space это делает
+`lang-auto` (привязка живёт в `~/.config/hypr/bindings.lua` руками), для Menu
+её добавляет этот сниппет:
+
+```lua
+o.bind("code:147", "Английская раскладка после префикса herdr (Menu)",
+       "/home/proto/.local/bin/lang-auto --now", { non_consuming = true })
+```
+
+`code:147` = evdev 139 (`KEY_MENU`) + 8, как `code:49` для «`».
+`non_consuming = true` пропускает клавишу дальше, в herdr. Без `lang-auto` блок
+не ставится (иначе бинд звал бы несуществующий скрипт).
+
+## Проверка руками
+
+Автоматика проверяет файлы, валидацию конфига и живой бинд, но нажатие
+проверить не может: `wtype` на этой машине выходит с кодом 0 и не доставляет
+ничего ни в foot, ни в Ghostty, поэтому клавиши нажимает человек.
+
+1. `Ctrl+Shift+,` в окне herdr (reload конфига Ghostty).
+2. В русской раскладке `Ctrl+Shift+V` — вставляется буфер, без `[1052;5u`.
+3. Клавиша Menu — включается префикс herdr (дальше, например, `Prefix+?`).

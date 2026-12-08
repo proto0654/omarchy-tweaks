@@ -8,7 +8,7 @@
 каталог со своим `install.sh`/`verify.sh`, общие скрипты в корне прогоняют их
 все. Части независимы: можно поставить одну.
 
-Одиннадцать частей:
+Двенадцать частей:
 
 | Каталог | Задача | Что ставится |
 |---|---|---|
@@ -22,6 +22,7 @@
 | `herdr-keys/` | карта горячих клавиш herdr на виду: панель справа или попап | `~/.local/bin/herdr-keys`, строки для `~/.config/herdr/config.toml` |
 | `keymap-window/` | та же карта отдельным окном-шеллом во второй половине Quake-консоли (`SUPER + ~`) | `~/.local/bin/herdr-keys-window`, строки для `~/.config/hypr/{autostart,bindings}.lua` |
 | `text-keys/` | привычные клавиши редактирования строки в bash | `~/.config/text-keys/readline-keys.bash` + подключение из `~/.bashrc` |
+| `terminal-keys/` | привычные клавиши терминала Ghostty: вставка/копирование в любой раскладке, Menu = префикс herdr | `~/.config/ghostty/conf.d/terminal-keys.conf` + строка подключения и блок в `~/.config/hypr/bindings.lua` |
 | `bar-icons/` | значки приложений в баре: своя запись `.desktop` там, где класс окна не совпадает | `.desktop` в `~/.local/share/applications`, `~/.local/bin/ws-icon-check` |
 
 Всё написано на python3 (stdlib) и bash. Внешние зависимости: `hyprctl`
@@ -45,6 +46,7 @@ cd ~/Work/omarchy-tweaks
 ./install.sh --with-herdr-keys  # карта горячих клавиш herdr на виду
 ./install.sh --with-keymap-window  # карта клавиш herdr окном в Quake-консоли (SUPER + ~)
 ./install.sh --with-text-keys   # Ctrl+←/→, Ctrl+Z=undo, Alt+A/C/X в bash
+./install.sh --with-terminal-keys  # вставка/копирование в любой раскладке, Menu = префикс herdr
 ./install.sh --with-bar-icons   # значки приложений в баре: записи .desktop + ws-icon-check
 ```
 
@@ -103,6 +105,7 @@ bash apps-by-usage/verify.sh -v
 bash telegram-webview/verify.sh
 bash herdr-keys/verify.sh
 bash text-keys/verify.sh
+bash terminal-keys/verify.sh
 bash bar-icons/verify.sh
 ```
 
@@ -136,6 +139,12 @@ bash bar-icons/verify.sh
 - `text-keys`: файл клавиш на месте и подключён из `~/.bashrc`, нужные биндинги
   живы в свежем `bash -ic`, плюс 9 проверок в pty — слово вперёд/назад,
   Ctrl+Backspace/Delete, undo, копирование строки, хвоста и вырезание.
+- `terminal-keys`: сниппет на месте и совпадает с репозиторием (`cmp`), подключён
+  из `~/.config/ghostty/config`, `ghostty +validate-config` проходит, привязка
+  `context_menu` видна в `ghostty +list-keybinds`, блок Menu есть в
+  `~/.config/hypr/bindings.lua` и живой бинд `code:147` с `non_consuming` не
+  пропал. Физические триггеры `KeyV`/`KeyC` `+list-keybinds` не печатает — они
+  проверяются сравнением файла, а само нажатие проверяет человек.
 - `bar-icons`: каждая запись из `bar-icons/entries` установлена и совпадает с
   репозиторием, `StartupWMClass` подтверждается открытым окном (иначе
   предупреждение), иконка из `Icon=` находится в теме, `ws-icon-check` на месте.
@@ -647,6 +656,37 @@ bash bar-icons/verify.sh
 bash bar-icons/install.sh --uninstall
 ```
 
+## 10. terminal-keys — клавиши терминала в любой раскладке
+
+Терминал по умолчанию — Ghostty (`~/.config/ghostty/config`), herdr живёт в нём
+как `ghostty --class=org.omarchy.herdr -e herdr`. При переходе с foot два твика
+не перенеслись, и это читается как «слетели бинды»:
+
+1. **Вставка.** Ghostty сверяет триггер `ctrl+shift+v` с символом, который даёт
+   раскладка (в документации: «these are impacted by keyboard layouts»), а
+   `KeyV` — с физической клавишей «regardless of the keyboard layout». В русской
+   раскладке Ctrl+Shift+V — это «м» (U+041C = 1052), привязка промахивается, и
+   herdr, у которого включён kitty keyboard protocol, получает `CSI 1052;5u` и
+   печатает в панель `[1052;5u` вместо вставки. Поэтому в сниппете физические
+   `ctrl+shift+KeyV` / `ctrl+shift+KeyC` — дублировать по кириллице не нужно.
+2. **Клавиша Menu** (префикс herdr). В foot это был `[text-bindings] \x00=Menu`;
+   у Ghostty имя клавиши — `context_menu` (`menu`, `Menu`, `contextmenu`,
+   `key_menu` дают `InvalidFormat`), действие — `text:\x00`, то есть NUL = тот
+   же байт, что Ctrl+Space. Плюс блок в `~/.config/hypr/bindings.lua`, который на
+   Menu включает английскую раскладку (`code:147` = evdev 139 `KEY_MENU` + 8,
+   `non_consuming`): herdr сверяет префиксные комбинации с латинскими буквами.
+
+```bash
+terminal-keys/install.sh            # сниппет + строка подключения + блок Menu
+bash terminal-keys/verify.sh        # файл, валидация, живой бинд
+terminal-keys/install.sh --uninstall
+```
+
+Живое окно Ghostty подхватывает клавиши после reload (`Ctrl+Shift+,`). Нажатие
+автоматика проверить не может — `wtype` на этой машине выходит с кодом 0 и не
+доставляет ничего ни в foot, ни в Ghostty, поэтому Ctrl+Shift+V в русской
+раскладке и клавишу Menu проверяет человек.
+
 ## После обновления Omarchy
 
 Порядок один и тот же для любого обновления — сначала проверка, потом починка:
@@ -799,6 +839,7 @@ getfacl -p /dev/hidraw0
 ./install.sh --uninstall --with-telegram          # плюс убрать фикс мини-апок
 ./install.sh --uninstall --with-herdr-keys        # плюс убрать карту клавиш
 ./install.sh --uninstall --with-text-keys        # плюс вернуть ~/.bashrc как было
+./install.sh --uninstall --with-terminal-keys    # плюс убрать сниппет и блоки клавиш терминала
 ./install.sh --uninstall --with-bar-icons        # плюс убрать записи значков бара
 ./install.sh --uninstall --with-udev --with-keyd  # плюс системные файлы
 ```
@@ -809,6 +850,8 @@ getfacl -p /dev/hidraw0
 `~/.config/herdr/config.toml` остаются — их нужно убрать руками, а висящую
 панель закрыть через `herdr pane close <PANE_ID>`.
 `--with-text-keys` убирает блок подключения из `~/.bashrc` (бэкап остаётся
-рядом) и сам файл клавиш. `--with-bar-icons` удаляет только свои записи
+рядом) и сам файл клавиш. `--with-terminal-keys` снимает блок подключения из
+`~/.config/ghostty/config`, блок Menu из `~/.config/hypr/bindings.lua` и
+`~/.config/ghostty/conf.d/terminal-keys.conf`; бэкапы `config.bak-*` остаются. `--with-bar-icons` удаляет только свои записи
 `*.desktop` из `~/.local/share/applications` и `ws-icon-check`; чужие `.desktop`
 не трогает.
