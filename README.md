@@ -93,7 +93,7 @@ Hyprland 0.56 с Lua использует `hl.config`, поскольку `hyprc
 ## Проверка одной командой
 
 ```bash
-bash verify.sh          # все три части, итог OK/FAIL по каждой
+bash verify.sh          # все части, итог OK/FAIL по каждой
 bash verify.sh --live   # плюс строгая проверка uaccess-ACL для devices
 ```
 
@@ -578,6 +578,13 @@ herdr pane rename wB:p7 keys
 приостанавливаются сами (vim — `^Z` в normal mode), не страдают; теряют только те,
 что полагались на susp-символ драйвера.
 
+**Привязки читаются при старте bash** и сами не перечитываются. Правка
+`readline-keys.bash` не меняет уже открытые оболочки — в них нужен
+`source ~/.config/text-keys/readline-keys.bash` (или новое окно). Это не баг
+части: readline не перечитывает конфиг на лету. Симптом старой оболочки —
+клавиша «мигает вьюпортом» (звонок на неизвестную последовательность) и ничего не
+копирует.
+
 Чего сделать нельзя (проверено, не догадки):
 
 - **Выделение `Shift+←/→` в терминале.** В foot все `select-*` — это
@@ -706,9 +713,10 @@ Omarchy рядом держит свои копии в `~/.local/state/omarchy/c
 (имя — sha256, 0600).
 
 Живое окно Ghostty подхватывает клавиши после reload (`Ctrl+Shift+,`). Нажатие
-автоматика проверить не может — `wtype` на этой машине выходит с кодом 0 и не
-доставляет ничего ни в foot, ни в Ghostty, поэтому Ctrl+Shift+V в русской
-раскладке и клавишу Menu проверяет человек.
+автоматика проверить не может: и `wtype`, и `hl.dsp.send_key_state` на этой
+машине отвечают успехом, но в окно ничего не доставляют (ни в foot, ни в
+Ghostty), поэтому Ctrl+Shift+V в русской раскладке и клавишу Menu проверяет
+человек.
 
 ## 11. agent-terminals — агенты не прячут терминалы
 
@@ -905,6 +913,7 @@ getfacl -p /dev/hidraw0
 ./install.sh --uninstall --with-herdr-keys        # плюс убрать карту клавиш
 ./install.sh --uninstall --with-text-keys        # плюс вернуть ~/.bashrc как было
 ./install.sh --uninstall --with-terminal-keys    # плюс убрать сниппет и блоки клавиш терминала
+./install.sh --uninstall --with-agent-terminals   # плюс убрать блок правила у агентов
 ./install.sh --uninstall --with-bar-icons        # плюс убрать записи значков бара
 ./install.sh --uninstall --with-udev --with-keyd  # плюс системные файлы
 ```
