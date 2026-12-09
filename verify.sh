@@ -17,6 +17,7 @@ usage() {
   telegram-webview/verify.sh — конфиги мини-апок Telegram и окружение живого клиента.
   voice-duck/verify.sh — тесты, юнит, живой status и Hermes-патчи паузы медиа;
   herdr-keys/verify.sh — скрипт, карта клавиш из config.toml, попап-биндинг;
+  herdr-agent-detection/verify.sh — манифест detection и фактическое состояние панелей;
   keymap-window/verify.sh — окно карты в Quake-консоли (бинарь, автозапуск, SUPER + ~);
   scrolling/verify.sh — привязки и конфиг ленты в живом Hyprland;
   text-keys/verify.sh — клавиши строки в bash: биндинги и тесты в pty;
@@ -73,6 +74,7 @@ run_part apps-by-usage
 run_part telegram-webview
 run_part voice-duck
 run_part herdr-keys
+run_part herdr-agent-detection
 run_part keymap-window
 run_part scrolling
 run_part text-keys

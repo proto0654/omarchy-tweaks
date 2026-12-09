@@ -8,7 +8,7 @@
 каталог со своим `install.sh`/`verify.sh`, общие скрипты в корне прогоняют их
 все. Части независимы: можно поставить одну.
 
-Тринадцать частей:
+Четырнадцать частей:
 
 | Каталог | Задача | Что ставится |
 |---|---|---|
@@ -20,6 +20,7 @@
 | `telegram-webview/` | мини-апки Telegram: убрать краш вебвью на Wayland+NVIDIA | systemd drop-in юнита Telegram + `environment.d` |
 | `voice-duck/` | пауза видео в Chrome (YouTube/VK) на время голосовой диктовки | `~/.local/bin/voice-duck`, user unit; переключатель в настройках Hermes |
 | `herdr-keys/` | карта горячих клавиш herdr на виду: панель справа или попап | `~/.local/bin/herdr-keys`, строки для `~/.config/herdr/config.toml` |
+| `herdr-agent-detection/` | состояние агентов в herdr по экрану панели: «работает / ждёт ответа» вместо вечного «простоя» | локальный манифест `~/.config/herdr/agent-detection/hermes.toml` |
 | `keymap-window/` | та же карта отдельным окном-шеллом во второй половине Quake-консоли (`SUPER + ~`) | `~/.local/bin/herdr-keys-window`, строки для `~/.config/hypr/{autostart,bindings}.lua` |
 | `text-keys/` | привычные клавиши редактирования строки в bash | `~/.config/text-keys/readline-keys.bash` + подключение из `~/.bashrc` |
 | `terminal-keys/` | привычные клавиши терминала Ghostty: вставка/копирование в любой раскладке, Menu = префикс herdr | `~/.config/ghostty/conf.d/terminal-keys.conf` + строка подключения и блок в `~/.config/hypr/bindings.lua` |
@@ -45,6 +46,7 @@ cd ~/Work/omarchy-tweaks
 ./install.sh --with-telegram  # починить мини-апки Telegram (Wayland + NVIDIA)
 ./install.sh --with-voice-duck  # пауза видео в Chrome на время диктовки
 ./install.sh --with-herdr-keys  # карта горячих клавиш herdr на виду
+./install.sh --with-herdr-detection  # состояние агентов herdr по экрану панели (Hermes)
 ./install.sh --with-keymap-window  # карта клавиш herdr окном в Quake-консоли (SUPER + ~)
 ./install.sh --with-text-keys   # Ctrl+←/→, Ctrl+Z=undo, Alt+A/C/X в bash
 ./install.sh --with-terminal-keys  # вставка/копирование в любой раскладке, Menu = префикс herdr
@@ -106,6 +108,7 @@ bash devices/verify.sh
 bash apps-by-usage/verify.sh -v
 bash telegram-webview/verify.sh
 bash herdr-keys/verify.sh
+bash herdr-agent-detection/verify.sh
 bash text-keys/verify.sh
 bash terminal-keys/verify.sh
 bash agent-terminals/verify.sh
@@ -133,6 +136,10 @@ bash bar-icons/verify.sh
 - `telegram-webview`: оба конфига на месте, у живого Telegram в окружении есть
   `__EGL_VENDOR_LIBRARY_FILENAMES` (Mesa) и нет `WEBKIT_DISABLE_DMABUF_RENDERER`,
   за сутки нет core dump Telegram.
+- `herdr-agent-detection`: установленный манифест совпадает с репозиторием, живой
+  herdr берёт его как `local override`, и там, где экран панели показывает идущий
+  ход, `herdr agent explain` отвечает `working`/`blocked` (а не fallback `idle`);
+  расхождение с remote-манифестом upstream печатается как WARN.
 - `herdr-keys`: скрипт компилируется, лежит в `~/.local/bin`, строит карту из
   живого `config.toml`, в конфиге есть попап-биндинг и настройки сайдбара,
   `herdr config check` отвечает `config: ok`, карта живёт окном в Quake-консоли
@@ -760,6 +767,51 @@ agent-terminals/install.sh --uninstall
 печатается «уже актуален». `--uninstall` удаляет только блок; файл, состоявший
 из одного блока (как `AGENTS.md`, который ставит этот твик), удаляется целиком.
 
+## 12. herdr-agent-detection — состояние агентов по экрану
+
+Herdr не угадывает состояние агента по выводу: он применяет правила из манифеста
+detection. Remote-манифест для `hermes` (`~/.local/state/herdr/agent-detection/remote/hermes.toml`)
+читает OSC-заголовок окна: `⏳` — работает, `✓` — простой, `⚠` — ждёт ответа. Hermes CLI
+этот заголовок не ставит, в панели остаётся `proto@host:~`, поэтому ни одно правило не
+срабатывало и herdr отвечал fallback `default_known_agent_idle_fallback` — «простой» у
+агента, который в этот момент печатал ответ. Виджет `proto.herdr-agents` пересказывал это
+честно, и лампа врала не сама.
+
+```
+herdr agent explain wC:p9
+state: idle
+rule: none
+fallback_reason: default_known_agent_idle_fallback
+```
+
+Твик ставит локальный манифест `~/.config/herdr/agent-detection/hermes.toml`: копия
+remote-правил плюс правила по нижним строкам экрана TUI.
+
+| Правило | Состояние | Что узнаёт |
+|---|---|---|
+| `cli_busy_composer` | working | плейсхолдер занятого композера: `type to redirect this turn` (и русский вариант) |
+| `cli_tool_spinner` | working | строка инструмента со спиннером: `── ⠹ 🐍 …` — остаётся, даже когда в композер уже набирают текст |
+| `cli_retry_notice` | working | ожидание провайдера: `press Esc to stop`, `retrying automatically` |
+| `cli_approval_panel` | blocked | панель одобрения: `Approve Once` + `Always Approve` (или `Одобрить один раз` + `Одобрять всегда`) |
+| `cli_slash_confirm` | blocked | подтверждение слеш-команды: `type 1/2/3` + `Enter to confirm` |
+
+```bash
+herdr-agent-detection/install.sh          # манифест + reload-agent-manifests в живом сервере
+herdr-agent-detection/install.sh --check  # сверка: наша база против remote-манифеста upstream
+bash herdr-agent-detection/verify.sh      # установлен? local override? ход виден как working?
+herdr-agent-detection/install.sh --uninstall
+```
+
+Проверка идёт по факту, а не по наличию файла: `verify.sh` берёт живые панели Hermes,
+смотрит их экран (`herdr agent read <pane> --source detection`) и требует, чтобы там, где
+идёт ход, `herdr agent explain` отвечал `working` или `blocked`.
+
+**После обновления правил detection.** Локальный файл перекрывает remote навсегда
+(`local_override_shadowing_remote: true`), новая версия upstream сама не приедет.
+`install.sh --check` печатает версию базы (`# base_version` в манифесте) и правила,
+которых у нас нет; их переносят в `herdr-agent-detection/hermes.toml`, поднимают
+`# base_version`, затем `install.sh` и `verify.sh`.
+
 ## После обновления Omarchy
 
 Порядок один и тот же для любого обновления — сначала проверка, потом починка:
@@ -903,6 +955,16 @@ getfacl -p /dev/hidraw0
   ZLE — там регион подсвечивается, и `Shift+←/→` можно сделать по-настоящему.
 - `stty susp undef` в `text-keys` действует на терминал целиком: программы,
   которые полагались на susp-символ драйвера, больше не встают по `^Z`.
+- `herdr-agent-detection` — локальный оверрайд: он перекрывает remote-манифест
+  навсегда (`local_override_shadowing_remote`), новая версия правил upstream сама
+  не приедет. После обновлений herdr запускайте `install.sh --check`: он печатает
+  версию базы и правила, которых у нас нет, а сводить их надо руками.
+- Правила читают текст TUI, а не заголовок окна: смена формулировок в Hermes
+  (или переход CLI на другой язык) ломает распознавание, и панель снова покажет
+  «простой». Симптом — `herdr agent explain <pane>` с `rule: none` во время хода.
+  Состояние `done` для Hermes-панелей не выставляется: ход заканчивается в `idle`.
+- Правила покрывают CLI-панели Hermes. Окно `herdr-app` (`hc`) статусы не отдаёт
+  вовсе, а панели opencode/Codex в herdr считаются их собственными манифестами.
 
 ## Удаление
 
@@ -911,6 +973,7 @@ getfacl -p /dev/hidraw0
 ./install.sh --uninstall --with-apps              # плюс вернуть штатный док
 ./install.sh --uninstall --with-telegram          # плюс убрать фикс мини-апок
 ./install.sh --uninstall --with-herdr-keys        # плюс убрать карту клавиш
+./install.sh --uninstall --with-herdr-detection   # плюс вернуть remote-правила detection
 ./install.sh --uninstall --with-text-keys        # плюс вернуть ~/.bashrc как было
 ./install.sh --uninstall --with-terminal-keys    # плюс убрать сниппет и блоки клавиш терминала
 ./install.sh --uninstall --with-agent-terminals   # плюс убрать блок правила у агентов

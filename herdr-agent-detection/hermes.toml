@@ -1,0 +1,176 @@
+id = "hermes"
+version = "2026.07.24.1"
+min_engine_version = 2
+# base_version = "2026.07.24.1"
+updated_at = "2026-07-24T19:12:54Z"
+aliases = ["hermes-agent"]
+# ЛОКАЛЬНАЯ КОПИЯ remote-манифеста hermes.toml (~/.local/state/herdr/agent-detection/remote/)
+# плюс правила под фактический экран Hermes CLI.
+# Причина: remote-манифест ждёт OSC-заголовок «⏳ / ✓ / ⚠», который CLI не выставляет
+# (заголовок панели остаётся «proto@host:~»), поэтому любое состояние падало в
+# fallback default_known_agent_idle_fallback и лампа показывала «простой» во время хода.
+# Правила ниже читают нижние строки экрана TUI.
+# Проверка: herdr agent explain <pane>  |  herdr agent explain --file D --agent hermes
+# Обновлять вместе с remote-версией: новая remote-версия этот файл не перекрывает.
+
+[[rules]]
+id = "osc_title_blocked"
+state = "blocked"
+priority = 1100
+region = "osc_title"
+visible_blocker = true
+regex = ['^⚠[\u{fe0e}\u{fe0f}]?(?:\s|$)']
+
+[[rules]]
+id = "osc_title_working"
+state = "working"
+priority = 1050
+region = "osc_title"
+visible_working = true
+regex = ['^⏳[\u{fe0e}\u{fe0f}]?(?:\s|$)']
+
+# --- Hermes CLI: ход идёт -------------------------------------------------
+# Плейсхолдер занятого композера (locales/{en,ru}.yaml -> cli.cli.placeholder_busy_*).
+[[rules]]
+id = "cli_busy_composer"
+state = "working"
+priority = 1000
+region = "bottom_non_empty_lines(6)"
+visible_working = true
+any = [
+  { contains = ["type to redirect this turn"] },
+  { contains = ["type to steer this turn"] },
+  { contains = ["type to queue a message for after this turn"] },
+  { contains = ["пишите, чтобы перенаправить этот ход"] },
+  { contains = ["пишите, чтобы направить этот ход"] },
+  { contains = ["пишите, чтобы поставить сообщение в очередь"] },
+]
+
+# Строка инструмента со спиннером: "── ⠹ 🐍 import time …". Переживает набор текста в
+# композер, когда плейсхолдер уже заменён набранным сообщением.
+[[rules]]
+id = "cli_tool_spinner"
+state = "working"
+priority = 990
+region = "bottom_non_empty_lines(6)"
+visible_working = true
+line_regex = ['^──\s+[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]']
+
+# Ожидание провайдера / ретраи — тоже работа, а не простой.
+[[rules]]
+id = "cli_retry_notice"
+state = "working"
+priority = 980
+region = "bottom_non_empty_lines(6)"
+visible_working = true
+any = [
+  { contains = ["press Esc to stop"] },
+  { contains = ["retrying automatically"] },
+]
+
+# --- Hermes CLI: ждёт ответа ---------------------------------------------
+# Панель одобрения опасной команды: "❯ 1. Approve Once  2. Always Approve  3. Deny".
+[[rules]]
+id = "cli_approval_panel"
+state = "blocked"
+priority = 1000
+region = "bottom_non_empty_lines(20)"
+visible_blocker = true
+any = [
+  { all = [{ contains = ["Approve Once"] }, { contains = ["Always Approve"] }] },
+  { all = [{ contains = ["Одобрить один раз"] }, { contains = ["Одобрять всегда"] }] },
+  { all = [{ contains = ["Approve once"] }, { contains = ["Deny"] }] },
+]
+
+# Модалка подтверждения слеш-команды: выбор 1/2/3 + подсказка Enter.
+[[rules]]
+id = "cli_slash_confirm"
+state = "blocked"
+priority = 999
+region = "bottom_non_empty_lines(20)"
+visible_blocker = true
+all = [
+  { any = [{ contains = ["type 1/2/3"] }, { contains = ["введите 1/2/3"] }] },
+  { any = [{ contains = ["Enter to confirm"] }, { contains = ["Enter — подтвердить"] }] },
+]
+
+[[rules]]
+id = "dangerous_command_approval"
+state = "blocked"
+priority = 900
+region = "bottom_non_empty_lines(14)"
+visible_blocker = true
+any = [
+  { contains = ["dangerous"] },
+  { contains = ["approval"] },
+  { contains = ["allow once", "deny"] },
+  { line_regex = ['(?i)^\s*[▸>]?\s*1\.\s*allow'] },
+]
+all = [
+  { any = [{ contains = ["enter confirm"] }, { contains = ["enter to confirm"] }, { contains = ["↑/↓ to select"] }, { contains = ["show full command"] }] },
+]
+
+[[rules]]
+id = "clarification_prompt"
+state = "blocked"
+priority = 900
+region = "bottom_non_empty_lines(14)"
+visible_blocker = true
+any = [
+  { contains = ["hermes needs your"] },
+  { line_regex = ['^\s*ask\s+\S'] },
+  { contains = ["type your answer"] },
+]
+all = [
+  { any = [{ contains = ["enter confirm"] }, { contains = ["enter to confirm"] }, { contains = ["enter send"] }, { contains = ["press enter"] }, { contains = ["↑/↓ select"] }, { contains = ["↑/↓ to select"] }, { contains = ["other (type"] }] },
+]
+
+[[rules]]
+id = "credential_prompt"
+state = "blocked"
+priority = 900
+region = "bottom_non_empty_lines(14)"
+visible_blocker = true
+any = [
+  { contains = ["sudo password"] },
+  { contains = ["skill setup"] },
+  { contains = ["🔑", "for "] },
+]
+
+[[rules]]
+id = "confirmation_prompt"
+state = "blocked"
+priority = 900
+region = "bottom_non_empty_lines(14)"
+visible_blocker = true
+all = [
+  { any = [{ contains = ["approve once", "cancel"] }, { contains = ["start a new session", "keep going"] }] },
+  { any = [{ contains = ["enter to confirm"] }, { contains = ["enter confirm"] }, { contains = ["type 1/2/3"] }, { contains = ["y/n quick"] }] },
+]
+
+[[rules]]
+id = "interrupt_status_working"
+state = "working"
+priority = 950
+region = "bottom_non_empty_lines(5)"
+visible_working = true
+any = [
+  { contains = ["msg=interrupt"] },
+  { contains = ["ctrl+c to interrupt"] },
+]
+
+[[rules]]
+id = "classic_cancel_working"
+state = "working"
+priority = 500
+region = "bottom_non_empty_lines(5)"
+visible_working = true
+contains = ["ctrl+c cancel"]
+
+[[rules]]
+id = "osc_title_idle"
+state = "idle"
+priority = 100
+region = "osc_title"
+visible_idle = true
+regex = ['^✓[\u{fe0e}\u{fe0f}]?(?:\s|$)']

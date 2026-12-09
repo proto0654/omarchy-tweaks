@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Установка omarchy-tweaks: lang-auto, сниппет switcher, файлы devices,
 # apps-by-usage (--with-apps), telegram-webview, voice-duck, herdr-keys,
-# text-keys, terminal-keys, agent-terminals и значки бара (--with-bar-icons).
+# herdr-agent-detection, text-keys, terminal-keys, agent-terminals и значки
+# бара (--with-bar-icons).
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
@@ -29,6 +30,9 @@ usage() {
                    диктовки (бинарь + user unit; нужны патчи Hermes 0009/0010)
   --with-herdr-keys  ставить herdr-keys: карта горячих клавиш herdr на виду
                    (бинарь + строки для ~/.config/herdr/config.toml)
+  --with-herdr-detection  ставить herdr-agent-detection: локальный манифест
+                   определения агентов herdr — «работает / ждёт ответа» по экрану
+                   панели Hermes, а не по OSC-заголовку (которого CLI не ставит)
   --with-keymap-window  ставить herdr-keys-window: карта клавиш herdr отдельным
                    окном-шеллом в Quake-консоли на SUPER + ~
   --with-scrolling   лента (scrolling): скрипт ширины колонки в ~/.local/bin и обе
@@ -42,7 +46,8 @@ usage() {
   --with-agent-terminals  правило для агентов (opencode, Codex, Hermes): серверы
                    и watcher'ы запускаются в панели herdr, а не в невидимом фоне
   --all            включить все части, не зависящие от железа: switcher, scrolling,
-                   apps-by-usage, herdr-keys, keymap-window, text-keys, terminal-keys,
+                   apps-by-usage, herdr-keys, herdr-agent-detection, keymap-window,
+                   text-keys, terminal-keys,
                    agent-terminals, bar-icons, voice-duck (если есть Hermes).
                    telegram-webview и udev/keyd — отдельными флагами
   --uninstall      удалить lang-auto и сниппет; системные файлы удаляются
@@ -62,6 +67,7 @@ with_apps=false
 with_telegram=false
 with_voice_duck=false
 with_herdr_keys=false
+with_herdr_detection=false
 with_keymap_window=false
 with_text_keys=false
 with_terminal_keys=false
@@ -100,6 +106,9 @@ while (($#)); do
       ;;
     --with-herdr-keys)
       with_herdr_keys=true
+      ;;
+    --with-herdr-detection)
+      with_herdr_detection=true
       ;;
     --with-keymap-window)
       with_keymap_window=true
@@ -143,6 +152,7 @@ if [[ ${with_all} == true ]]; then
   with_scrolling=true
   with_apps=true
   with_herdr_keys=true
+  with_herdr_detection=true
   with_keymap_window=true
   with_text_keys=true
   with_terminal_keys=true
@@ -288,6 +298,14 @@ if [[ ${uninstall} == true ]]; then
     run bash "${ROOT_DIR}/herdr-keys/install.sh" "${keys_args[@]}"
   fi
 
+  if [[ ${with_herdr_detection} == true ]]; then
+    det_args=(--uninstall)
+    if [[ ${dry_run} == true ]]; then
+      det_args+=(--dry-run)
+    fi
+    run bash "${ROOT_DIR}/herdr-agent-detection/install.sh" "${det_args[@]}"
+  fi
+
   if [[ ${with_voice_duck} == true ]]; then
     duck_args=(--uninstall)
     if [[ ${dry_run} == true ]]; then
@@ -394,6 +412,15 @@ if [[ ${with_herdr_keys} == true ]]; then
     keys_args+=(--dry-run)
   fi
   run bash "${ROOT_DIR}/herdr-keys/install.sh" "${keys_args[@]}"
+fi
+
+if [[ ${with_herdr_detection} == true ]]; then
+  printf 'Устанавливаю herdr-agent-detection\n'
+  det_args=()
+  if [[ ${dry_run} == true ]]; then
+    det_args+=(--dry-run)
+  fi
+  run bash "${ROOT_DIR}/herdr-agent-detection/install.sh" "${det_args[@]}"
 fi
 
 if [[ ${with_keymap_window} == true ]]; then
