@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Установка omarchy-tweaks: lang-auto, сниппет switcher, файлы devices,
 # apps-by-usage (--with-apps), telegram-webview, voice-duck, herdr-keys,
-# herdr-agent-detection, text-keys, terminal-keys, agent-terminals и значки
-# бара (--with-bar-icons).
+# herdr-agent-detection, text-keys, terminal-keys, agent-terminals, значки
+# бара (--with-bar-icons) и кнопка «Копировать путь» в Files (--with-folio).
 set -euo pipefail
 
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
@@ -21,7 +21,8 @@ usage() {
                    ~/.config/hypr/bindings.snippet.lua и напомнить, как
                    заменить press-строки (файл сам не подключается)
   --with-udev      установить /etc/udev/rules.d/99-input-kit.rules (sudo)
-  --with-keyd      установить /etc/keyd/zelotes-c18.conf (sudo)
+  --with-zelotes-c18  собрать и поставить c18ctl: раскладка кнопок мыши C-18
+                   пишется в её прошивку (нужны gcc, libusb, сеть)
   --with-apps      поставить apps-by-usage: клон плагина дока, в котором
                    сетка «Приложения» отсортирована по частоте запусков
   --with-telegram  починить мини-апки Telegram на Wayland+NVIDIA: drop-in для
@@ -45,13 +46,17 @@ usage() {
                    (incy, herdr) и скрипт ws-icon-check
   --with-agent-terminals  правило для агентов (opencode, Codex, Hermes): серверы
                    и watcher'ы запускаются в панели herdr, а не в невидимом фоне
+  --with-folio   кнопка «Копировать путь» в колонке деталей Files (Folio):
+                   сборка патченного исходника версии из pacman и установка в
+                   /usr/bin/folio (около 2,5 минут; нужны git, cmake, qt6)
   --all            включить все части, не зависящие от железа: switcher, scrolling,
                    apps-by-usage, herdr-keys, herdr-agent-detection, keymap-window,
                    text-keys, terminal-keys,
-                   agent-terminals, bar-icons, voice-duck (если есть Hermes).
-                   telegram-webview и udev/keyd — отдельными флагами
+                   agent-terminals, bar-icons, folio, voice-duck (если есть Hermes).
+                   telegram-webview, udev и zelotes-c18 — отдельными флагами
   --uninstall      удалить lang-auto и сниппет; системные файлы удаляются
-                   только вместе с --with-udev/--with-keyd
+                   только вместе с --with-udev/--with-zelotes-c18, пакетный
+                   Files — с --with-folio
   --dry-run        показать команды, ничего не менять
   -h, --help       показать эту справку
 
@@ -62,7 +67,7 @@ EOF
 dry_run=false
 with_switcher=false
 with_udev=false
-with_keyd=false
+with_zelotes_c18=false
 with_apps=false
 with_telegram=false
 with_voice_duck=false
@@ -73,6 +78,7 @@ with_text_keys=false
 with_terminal_keys=false
 with_bar_icons=false
 with_agent_terminals=false
+with_folio=false
 with_scrolling=false
 with_all=false
 uninstall=false
@@ -92,8 +98,8 @@ while (($#)); do
     --with-udev)
       with_udev=true
       ;;
-    --with-keyd)
-      with_keyd=true
+    --with-zelotes-c18)
+      with_zelotes_c18=true
       ;;
     --with-apps)
       with_apps=true
@@ -125,6 +131,9 @@ while (($#)); do
     --with-agent-terminals)
       with_agent_terminals=true
       ;;
+    --with-folio)
+      with_folio=true
+      ;;
     --with-scrolling)
       with_scrolling=true
       ;;
@@ -144,7 +153,7 @@ while (($#)); do
 done
 
 # --all: включить всё, что не зависит от железа. Части под конкретную периферию
-# и драйверы (telegram-webview под NVIDIA, udev/keyd под свои устройства) в --all
+# и драйверы (telegram-webview под NVIDIA, udev и zelotes-c18 под своё железо) в --all
 # не входят — они ставятся своими флагами там, где это железо есть.
 if [[ ${with_all} == true ]]; then
   printf 'Режим --all: включаю все части\n'
@@ -158,6 +167,7 @@ if [[ ${with_all} == true ]]; then
   with_terminal_keys=true
   with_agent_terminals=true
   with_bar_icons=true
+  with_folio=true
 
   if command -v hermes >/dev/null 2>&1; then
     with_voice_duck=true
@@ -165,7 +175,7 @@ if [[ ${with_all} == true ]]; then
     printf '  voice-duck: пропускаю — Hermes не установлен\n'
   fi
 
-  printf '  telegram-webview и devices (udev/keyd) — только флагами: зависят от GPU и периферии\n'
+  printf '  telegram-webview и devices (udev, zelotes-c18) — только флагами: зависят от GPU и периферии\n'
 fi
 
 # Вставляет сниппет в hypr-конфиг между маркерами, если их ещё нет.
@@ -247,11 +257,8 @@ if [[ ${uninstall} == true ]]; then
     run_root udevadm trigger --subsystem-match=hidraw
   fi
 
-  if [[ ${with_keyd} == true ]]; then
-    run_root rm -f /etc/keyd/zelotes-c18.conf
-    if command -v keyd >/dev/null 2>&1; then
-      run_root keyd reload
-    fi
+  if [[ ${with_zelotes_c18} == true ]]; then
+    run bash "${ROOT_DIR}/devices/zelotes-c18/install.sh" --uninstall
   fi
 
   if [[ ${with_apps} == true ]]; then
@@ -330,6 +337,14 @@ if [[ ${uninstall} == true ]]; then
     run bash "${ROOT_DIR}/agent-terminals/install.sh" "${agents_args[@]}"
   fi
 
+  if [[ ${with_folio} == true ]]; then
+    folio_args=(--uninstall)
+    if [[ ${dry_run} == true ]]; then
+      folio_args+=(--dry-run)
+    fi
+    run bash "${ROOT_DIR}/folio-copy-path/install.sh" "${folio_args[@]}"
+  fi
+
   printf 'Готово\n'
   exit 0
 fi
@@ -368,14 +383,13 @@ if [[ ${with_udev} == true ]]; then
   printf 'Проверка: getfacl -p /dev/hidraw0\n'
 fi
 
-if [[ ${with_keyd} == true ]]; then
-  printf 'Устанавливаю конфигурацию keyd\n'
-  run_root install -Dm644 "${ROOT_DIR}/devices/keyd/zelotes-c18.conf" /etc/keyd/zelotes-c18.conf
-  if command -v keyd >/dev/null 2>&1; then
-    run_root keyd reload
-  else
-    printf 'предупреждение: keyd не установлен; конфигурация скопирована, но не применена\n' >&2
+if [[ ${with_zelotes_c18} == true ]]; then
+  printf 'Собираю c18ctl (раскладка кнопок мыши C-18 в прошивке)\n'
+  c18_args=()
+  if [[ ${dry_run} == true ]]; then
+    c18_args+=(--dry-run)
   fi
+  run bash "${ROOT_DIR}/devices/zelotes-c18/install.sh" "${c18_args[@]}"
 fi
 
 if [[ ${with_apps} == true ]]; then
@@ -466,6 +480,15 @@ if [[ ${with_agent_terminals} == true ]]; then
     agents_args+=(--dry-run)
   fi
   run bash "${ROOT_DIR}/agent-terminals/install.sh" "${agents_args[@]}"
+fi
+
+if [[ ${with_folio} == true ]]; then
+  printf 'Собираю Files (Folio) с кнопкой «Копировать путь»\n'
+  folio_args=()
+  if [[ ${dry_run} == true ]]; then
+    folio_args+=(--dry-run)
+  fi
+  run bash "${ROOT_DIR}/folio-copy-path/install.sh" "${folio_args[@]}"
 fi
 
 printf '\nГотово. Проверка всего: bash %s/verify.sh\n' "${ROOT_DIR}"

@@ -12,7 +12,8 @@ usage() {
 Запускает проверки:
   lang-auto/verify.sh  — синтаксис, справка и живой запуск демона;
   switcher/verify.sh   — привязки раскладки и регистра в живом Hyprland;
-  devices/verify.sh    — udev, keyd и наличие интерфейсов устройств;
+  devices/verify.sh    — udev и наличие интерфейсов устройств;
+  devices/zelotes-c18/verify.sh — c18ctl, пресет button-table и привязки F13..F16;
   apps-by-usage/verify.sh — клон дока, патчи и включённый плагин;
   telegram-webview/verify.sh — конфиги мини-апок Telegram и окружение живого клиента.
   voice-duck/verify.sh — тесты, юнит, живой status и Hermes-патчи паузы медиа;
@@ -23,7 +24,8 @@ usage() {
   text-keys/verify.sh — клавиши строки в bash: биндинги и тесты в pty;
   terminal-keys/verify.sh — клавиши терминала Ghostty: физические триггеры, Menu-префикс;
   agent-terminals/verify.sh — блок правила в AGENTS.md opencode/Codex и SOUL.md Hermes;
-  bar-icons/verify.sh — записи .desktop для значков приложений в баре.
+  bar-icons/verify.sh — записи .desktop для значков приложений в баре;
+  folio-copy-path/verify.sh — кнопка в колонке деталей Files и сборка /usr/bin/folio.
 
 Масштаб дока после обновления отдельно:
   bash apps-by-usage/stock-drift.sh check   — менялся ли стоковый док под клоном.
@@ -81,6 +83,8 @@ run_part text-keys
 run_part terminal-keys
 run_part agent-terminals
 run_part bar-icons
+run_part folio-copy-path
+run_part devices/zelotes-c18
 
 if [[ ${live} == true ]]; then
   run_part devices --live

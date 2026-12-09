@@ -1,0 +1,199 @@
+--- /tmp/c18ctl-orig.c	2026-12-09 17:17:52.217089384 +0300
++++ c18/c18ctl.c	2026-12-09 17:13:49.840392292 +0300
+@@ -11,6 +11,7 @@
+ //   sudo ./c18ctl profile <1|2>
+ //   sudo ./c18ctl polling <125|250|500|1000> [profile]
+ //   sudo ./c18ctl dpi-stage <1-5> [profile]
++//   ./c18ctl button-table <fkeys|factory|previous> <1|2> --dry-run
+ //
+ // See PROTOCOL.md for the full reverse-engineered protocol this is built from.
+ 
+@@ -114,9 +115,8 @@
+ // Default button table, script-verified byte-for-byte from a real capture. All
+ // 11 buttons confirmed against the vendor software's default-layout diagram.
+ // Bytes 28-31 and 48-63 are a fixed/reserved trailer (confirmed unchanged across
+-// every capture, including a full 11-button sweep). Used as the base for every
+-// button-table write, since the device protocol has no readback: writing one
+-// button resets any other previously-customized button back to this default.
++// every capture, including a full 11-button sweep). The single-slot commands
++// use this as their base, so they reset other buttons to factory defaults.
+ static const unsigned char BUTTON_DEFAULT_TABLE[64] = {
+   0x01,0x00,0xf0,0x00,0x01,0x00,0xf1,0x00,0x01,0x00,0xf2,0x00,0x01,0x00,0xf4,0x00,
+   0x01,0x00,0xf3,0x00,0x07,0x00,0x03,0x00,0x00,0x00,0x2c,0x00,0x00,0x00,0x00,0x00,
+@@ -154,6 +154,52 @@
+   payload[off + 3] = (unsigned char)(value >> 8);
+ }
+ 
++static const struct button_binding {
++  unsigned short type, value;
++} BUTTON_FKEYS[11] = {
++  {0x0001, 0x00f0}, // 1: Left Click
++  {0x0001, 0x00f1}, // 2: Menu
++  {0x0001, 0x00f2}, // 3: Wheel Click
++  {0x0001, 0x00f4}, // 4: Forward
++  {0x0001, 0x00f3}, // 5: Back
++  {0x0007, 0x0003}, // 6: DPI Cycle
++  {0x0000, 0x0068}, // 7: Up, F13
++  {0x0000, 0x0069}, // 8: Down, F14
++  {0x0000, 0x006a}, // 9: Left, F15
++  {0x0000, 0x006b}, // 10: Right, F16
++  {0x0000, 0x0000}, // 11: Stick press, disabled — owner wants this slot free
++}, BUTTON_PREVIOUS[11] = {
++  {0x0001, 0x00f0}, // 1: Left Click
++  {0x0001, 0x00f1}, // 2: Menu
++  {0x0001, 0x00f2}, // 3: Wheel Click
++  {0x0001, 0x00f4}, // 4: Forward
++  {0x0001, 0x00f3}, // 5: Back
++  {0x0007, 0x0003}, // 6: DPI Cycle
++  {0x0000, 0x004b}, // 7: Up, PageUp
++  {0x0000, 0x004e}, // 8: Down, PageDown
++  {0x0100, 0x002e}, // 9: Left, Ctrl+Equal
++  {0x0100, 0x002d}, // 10: Right, Ctrl+Minus
++  {0x0000, 0x002c}, // 11: Stick press, Space
++};
++
++static void build_button_table(unsigned char payload[64], const char *preset) {
++  if (streq(preset, "factory")) {
++    memcpy(payload, BUTTON_DEFAULT_TABLE, 64);
++    return;
++  }
++
++  const struct button_binding *bindings = NULL;
++  if (streq(preset, "fkeys")) bindings = BUTTON_FKEYS;
++  else if (streq(preset, "previous")) bindings = BUTTON_PREVIOUS;
++  else die("Button table must be: fkeys|factory|previous");
++
++  for (int slot = 1; slot <= 11; slot++) {
++    set_button_type_value(payload, slot, bindings[slot - 1].type, bindings[slot - 1].value);
++  }
++  memcpy(payload + 28, BUTTON_DEFAULT_TABLE + 28, 4);
++  memcpy(payload + 48, BUTTON_DEFAULT_TABLE + 48, 16);
++}
++
+ // All 8-byte control commands share one wrapper: SET_REPORT(Feature), and every
+ // command's 8 bytes sum to exactly 0xFF, i.e. checksum = 0xFF - sum(byte[0..6]).
+ // Confirmed against every opcode captured, including across both DPI profiles.
+@@ -202,12 +248,87 @@
+ 
+ static const int VENDOR_IFACE = 2;
+ 
++static int send_feature_cmd(libusb_device_handle *h, const unsigned char cmd[8], const char *label) {
++  int rc = set_feature(h, VENDOR_IFACE, cmd);
++  if (rc != 8) fprintf(stderr, "%s failed: expected 8 bytes, got %d\n", label, rc);
++  usleep(20000);
++  return rc == 8 ? 0 : 1;
++}
++
+ static void send_cmd(libusb_device_handle *h, unsigned char opcode, unsigned char b1, unsigned char b2, const char *label) {
+   unsigned char cmd[8];
+   build_cmd(cmd, opcode, b1, b2);
+-  int rc = set_feature(h, VENDOR_IFACE, cmd);
+-  if (rc < 0) fprintf(stderr, "%s failed: %d\n", label, rc);
+-  usleep(20000);
++  send_feature_cmd(h, cmd, label);
++}
++
++static void print_hex(const unsigned char *buf, int len) {
++  for (int i = 0; i < len; i++) printf("%s%02x", i ? " " : "", (unsigned int)buf[i]);
++  putchar('\n');
++}
++
++static int write_button_table(unsigned char profile, const unsigned char payload[64], int dry_run) {
++  const unsigned char ep_out = 0x04;
++  unsigned char begin[8], prepare[8], commit[8];
++  build_cmd(begin, OP_BEGIN, 0x88, 0x00);
++  build_cmd(prepare, OP_PREPARE_BUTTON_TABLE, profile, 0x80);
++  build_cmd(commit, OP_SELECT_COMMIT, profile, 0x00);
++
++  if (dry_run) {
++    printf("Profile byte: 0x%02x\n", (unsigned int)prepare[1]);
++    printf("Begin (checksum 0x%02x): ", (unsigned int)begin[7]);
++    print_hex(begin, 8);
++    printf("Prepare (checksum 0x%02x): ", (unsigned int)prepare[7]);
++    print_hex(prepare, 8);
++    printf("Endpoint 0x04 payload (64 bytes):\n");
++    for (int offset = 0; offset < 64; offset += 16) print_hex(payload + offset, 16);
++    printf("Select/commit (checksum 0x%02x): ", (unsigned int)commit[7]);
++    print_hex(commit, 8);
++    return 0;
++  }
++
++  libusb_context *ctx = NULL;
++  int rc = libusb_init(&ctx);
++  if (rc) { fprintf(stderr, "libusb_init failed: %s\n", libusb_error_name(rc)); return 1; }
++
++  libusb_device_handle *h = libusb_open_device_with_vid_pid(ctx, 0x12c9, 0x2003);
++  if (!h) { fprintf(stderr, "Could not open device 12c9:2003\n"); libusb_exit(ctx); return 1; }
++
++  int status = 1;
++  int xfer = 0;
++  // Only the vendor interface owns endpoint 0x04 and receives these Feature reports.
++  rc = libusb_set_auto_detach_kernel_driver(h, 1);
++  if (rc) {
++    fprintf(stderr, "Could not enable kernel driver detach/reattach: %s\n", libusb_error_name(rc));
++    goto close;
++  }
++  rc = libusb_claim_interface(h, VENDOR_IFACE);
++  if (rc) {
++    fprintf(stderr, "Claim vendor interface %d failed: %s\n", VENDOR_IFACE, libusb_error_name(rc));
++    goto close;
++  }
++
++  if (send_feature_cmd(h, begin, "begin")) goto release;
++  if (send_feature_cmd(h, prepare, "prepare button table")) goto release;
++  rc = out64(h, ep_out, payload, &xfer);
++  if (rc || xfer != 64) {
++    fprintf(stderr, "Button table transfer failed: %s, %d/64 bytes\n", libusb_error_name(rc), xfer);
++    goto release;
++  }
++  usleep(40000);
++  status = send_feature_cmd(h, commit, "select/commit");
++
++release:
++  rc = libusb_release_interface(h, VENDOR_IFACE);
++  if (rc) {
++    fprintf(stderr, "Release vendor interface %d failed: %s\n", VENDOR_IFACE, libusb_error_name(rc));
++    status = 1;
++  }
++close:
++  libusb_close(h);
++  libusb_exit(ctx);
++  if (!status) printf("Button table and select/commit sent for profile %u. Verify by testing the buttons.\n",
++                      (unsigned int)profile);
++  return status;
+ }
+ 
+ static unsigned char parse_profile(const char *s) {
+@@ -584,6 +705,7 @@
+     "  sudo ./c18ctl button <slot 1-11> combo <times> <delay_ms> [profile]\n"
+     "  sudo ./c18ctl button <slot 1-11> exact-control [profile]\n"
+     "  sudo ./c18ctl button <slot 1-11> macro <0xHH id> <once|until-interrupted|until-released> [profile]\n"
++    "  ./c18ctl button-table <fkeys|factory|previous> <1|2> [--dry-run]\n"
+     "  sudo ./c18ctl macro-create <slot 1-11> <0xHH id> <once|until-interrupted|until-released> <key1|wait:ms> [...]\n"
+     "\n"
+     "Colors: red green blue yellow purple cyan white off\n"
+@@ -609,6 +731,9 @@
+     "there) with only the target stage's 2 bytes patched.\n"
+     "Each `button` call writes the WHOLE button table, resetting any other\n"
+     "previously-set button back to factory default (no readback exists).\n"
++    "`button-table` writes all 11 preset slots to the specified profile.\n"
++    "Use --dry-run to display the transaction without USB access. Use sudo\n"
++    "for the write. `previous` reconstructs the captured C-18 stick shortcuts.\n"
+     "See PROTOCOL.md for details and open items.\n"
+   );
+ }
+@@ -628,7 +753,13 @@
+ 
+   const char *cmd = argv[1];
+ 
+-  if (streq(cmd, "off")) {
++  if (streq(cmd, "button-table")) {
++    int dry_run = argc == 5 && streq(argv[4], "--dry-run");
++    if (argc != 4 && !dry_run) { usage(); return 2; }
++    profile = parse_profile(argv[3]);
++    build_button_table(payload, argv[2]);
++    return write_button_table(profile, payload, dry_run);
++  } else if (streq(cmd, "off")) {
+     kind = KIND_LED;
+     build_payload_off(payload);
+   } else if (streq(cmd, "static")) {

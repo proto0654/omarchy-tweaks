@@ -8,14 +8,15 @@
 каталог со своим `install.sh`/`verify.sh`, общие скрипты в корне прогоняют их
 все. Части независимы: можно поставить одну.
 
-Четырнадцать частей:
+Шестнадцать частей:
 
 | Каталог | Задача | Что ставится |
 |---|---|---|
 | `lang-auto/` | английская раскладка при открытии терминала или меню Omarchy | `~/.local/bin/lang-auto`, user unit |
 | `scrolling/` | управление шириной колонки и направлением scrolling | сниппеты для `~/.config/hypr/` |
 | `switcher/` | убрать конфликт `Shift+Pause` с DevTools в Chrome | сниппет для `~/.config/hypr/bindings.lua` |
-| `devices/` | udev, keyd и документация по обеим устройствам | правило udev, шаблон keyd, docs |
+| `devices/` | udev и документация по обеим устройствам | правило udev, docs |
+| `devices/zelotes-c18/` | раскладка кнопок мыши C-18 в её прошивке: стик → F13..F16, без демона | `~/.local/bin/c18ctl` (сборка из upstream + патч `button-table`) |
 | `apps-by-usage/` | сетка «Приложения» в стартовом меню: сортировка по частоте запусков | клон плагина `omarchy.dock` + два патча |
 | `telegram-webview/` | мини-апки Telegram: убрать краш вебвью на Wayland+NVIDIA | systemd drop-in юнита Telegram + `environment.d` |
 | `voice-duck/` | пауза видео в Chrome (YouTube/VK) на время голосовой диктовки | `~/.local/bin/voice-duck`, user unit; переключатель в настройках Hermes |
@@ -26,10 +27,13 @@
 | `terminal-keys/` | привычные клавиши терминала Ghostty: вставка/копирование в любой раскладке, Menu = префикс herdr | `~/.config/ghostty/conf.d/terminal-keys.conf` + строка подключения и блок в `~/.config/hypr/bindings.lua` |
 | `agent-terminals/` | правило для агентов: серверы, watcher'ы и тесты запускаются в панели herdr, а не в невидимом фоне | блок-маркер в `~/.config/opencode/AGENTS.md`, `~/.codex/AGENTS.md`, `~/.hermes/SOUL.md` |
 | `bar-icons/` | значки приложений в баре: своя запись `.desktop` там, где класс окна не совпадает | `.desktop` в `~/.local/share/applications`, `~/.local/bin/ws-icon-check` |
+| `folio-copy-path/` | кнопка «Копировать путь» в колонке деталей Files — над «Открыть с помощью» | патч `src/PreviewPane.qml` и сборка Folio версии из pacman в `/usr/bin/folio` |
 
 Всё написано на python3 (stdlib) и bash. Внешние зависимости: `hyprctl`
-(есть в Hyprland) и опционально `keyd`. В `/usr/share/omarchy/` ничего не
-пишется.
+(есть в Hyprland); для части `zelotes-c18` — `gcc` и `libusb`, для сборки
+`c18ctl` нужен клон upstream-репозитория; для `folio-copy-path` — `git`,
+`cmake` и qt6 из Omarchy, плюс клон Folio с GitHub и сборка (~2,5 минуты).
+В `/usr/share/omarchy/` ничего не пишется.
 
 ## Быстрая установка
 
@@ -41,7 +45,7 @@ cd ~/Work/omarchy-tweaks
 ./install.sh --with-switcher  # скопировать сниппет switcher (см. ниже)
 ./install.sh --with-scrolling # лента: скрипт ширины колонки + привязки в ~/.config/hypr
 ./install.sh --with-udev      # правило udev для hidraw (sudo)
-./install.sh --with-keyd      # конфиг keyd для мыши (sudo, если keyd есть)
+./install.sh --with-zelotes-c18  # c18ctl: раскладка кнопок мыши в прошивку (gcc, libusb, сеть)
 ./install.sh --with-apps      # сортировка «Приложений» по частоте (клон дока)
 ./install.sh --with-telegram  # починить мини-апки Telegram (Wayland + NVIDIA)
 ./install.sh --with-voice-duck  # пауза видео в Chrome на время диктовки
@@ -55,8 +59,8 @@ cd ~/Work/omarchy-tweaks
 ```
 
 `install.sh` понимает `--dry-run`, `--uninstall` и `--help`. Системные файлы
-(`/etc/udev/rules.d`, `/etc/keyd`) ставятся только с явными флагами
-`--with-udev`/`--with-keyd`.
+(`/etc/udev/rules.d`) и сборка `c18ctl` ставятся только с явными флагами
+`--with-udev`/`--with-zelotes-c18`.
 
 ### switcher: сниппет не подключается сам
 
@@ -113,6 +117,7 @@ bash text-keys/verify.sh
 bash terminal-keys/verify.sh
 bash agent-terminals/verify.sh
 bash bar-icons/verify.sh
+bash folio-copy-path/verify.sh
 ```
 
 `keymap-window` своей проверки не имеет: окно проверяет `herdr-keys/verify.sh`
@@ -125,11 +130,14 @@ bash bar-icons/verify.sh
   службы выводится предупреждением.
 - `switcher`: Shift срабатывает при отпускании, Ctrl при нажатии. Проверка
   также ищет дубли и ошибки конфигурации Hyprland.
-- `devices`: `udevadm verify`, наличие `uaccess` для обоих id, шаблон keyd
-  (`keyd check`, если keyd установлен), 3 интерфейса мыши; у клавиатуры —
-  минимум один hidraw и живое event-устройство, отсутствие второго
-  (consumer/vendor) печатается предупреждением с причиной из ядра.
+- `devices`: `udevadm verify`, наличие `uaccess` для обоих id, 3 интерфейса
+  мыши; у клавиатуры — минимум один hidraw и живое event-устройство, отсутствие
+  второго (consumer/vendor) печатается предупреждением с причиной из ядра.
   С `--live` ещё требуется ACL на `/dev/hidraw*`.
+- `devices/zelotes-c18`: `c18ctl` собран, пресет `button-table fkeys` печатает
+  ожидаемые байты (слоты 7–10 = F13..F16, слот 11 выключен) и совпадающие
+  контрольные суммы, пресеты отката `factory`/`previous` работают, конфига
+  keyd для мыши нет, в `~/.config/herdr/config.toml` привязаны `f13..f16`.
 - `apps-by-usage`: клон плагина на месте, оба патча наложены, в манифесте есть
   kind `menu`, клон включён, стоковый `omarchy.dock` выключен. С `-v` печатает
   верх журнала запусков.
@@ -144,8 +152,8 @@ bash bar-icons/verify.sh
   живого `config.toml`, в конфиге есть попап-биндинг и настройки сайдбара,
   `herdr config check` отвечает `config: ok`, карта живёт окном в Quake-консоли
   (или панелью/попапом — иначе предупреждение). Обе карты обязаны влезать без
-  обрезки подписей: полная в 60 строк по 64 знака, короткая (`--short`) в 26 —
-  это высота колонки в консоли.
+  обрезки подписей: полная в 70 строк по 64 знака, короткая (`--short`) в 24 —
+  это реальная высота окна в консоли (`stty size` даёт «24 103»).
 - `text-keys`: файл клавиш на месте и подключён из `~/.bashrc`, нужные биндинги
   живы в свежем `bash -ic`, плюс 11 проверок в pty — слово вперёд/назад,
   Ctrl+Backspace/Delete, undo, копирование строки, хвоста и вырезание.
@@ -248,9 +256,12 @@ DevTools в Chrome. Ctrl срабатывает при нажатии. Удер�
 - udev: `devices/udev/99-input-kit.rules` даёт `uaccess` на hidraw обоих
   устройств (имя файла историческое — чтобы не переустанавливать правило
   в `/etc/udev/rules.d`, оно осталось прежним).
-- keyd: `devices/keyd/zelotes-c18.conf` — пер-девайсный ремап для
-  `12c9:2003`. Джойстик переводится в стрелки, боковая кнопка удерживает слой
-  `zelotes-c18`, вторая — макрос.
+- раскладка кнопок: `devices/zelotes-c18/` — протокол вендорского интерфейса
+  (`0xFF00`) реверснут в `PadreAdamo/c18_reverseengineer`, наш патч добавляет
+  `c18ctl button-table`. Пресет `fkeys` пишет в прошивку слоты 7–10 = F13..F16
+  (стик), слот 11 выключен; боковые кнопки 4/5 остаются заводскими
+  (вперёд/назад) и свободны под будущие привязки. Демон для этого не нужен —
+  прежний keyd-обход удалён (конфиг возвращается из истории git).
 - Подробно: `devices/docs/zelotes-c18.md` (11 кнопок, DPI
   1500/2500/4000/7000/10000, проверка, статус libratbag).
 
@@ -287,8 +298,9 @@ sudo install -Dm644 devices/udev/99-input-kit.rules /etc/udev/rules.d/99-input-k
 sudo udevadm control --reload-rules
 sudo udevadm trigger --subsystem-match=hidraw
 
-sudo install -Dm644 devices/keyd/zelotes-c18.conf /etc/keyd/zelotes-c18.conf
-sudo keyd reload
+./install.sh --with-zelotes-c18      # соберёт ~/.local/bin/c18ctl
+c18ctl button-table fkeys 1 --dry-run # байты, без записи
+sudo c18ctl button-table fkeys 1      # запись в профиль 1
 ```
 
 Без root после udev-правила:
@@ -448,8 +460,13 @@ bash voice-duck/verify.sh
 
 `herdr-keys` читает `~/.config/herdr/config.toml` (`[keys]` и `[[keys.command]]`),
 поэтому карта не может разойтись с настоящими привязками: поменяли бинд — панель
-перерисовалась. Секции: панели, вкладки, воркспейсы, агенты, herdr, плагины,
-плюс подсказки агентов и шелла в полной карте.
+перерисовалась. Секции: панели, copy mode, джойстик мыши, вкладки, воркспейсы,
+агенты, плагины, плюс подсказки агентов и шелла в полной карте. В короткой карте
+консоли остаются панели, copy mode, джойстик, вкладки и плагины.
+
+«Джойстик мыши» — это F13..F16, которые записаны в прошивку мыши Zelotes C-18
+(`devices/zelotes-c18/`): вертикаль листает спейсы, горизонталь — вкладки. Строки строятся по тем же `previous/next_workspace` и
+`previous/next_tab` из `config.toml`, поэтому убрали бинд — пропала и строка.
 
 Обозначения — словами, без шифра: модификаторы и служебные клавиши через `+`
 (`Ctrl+Space+V / Alt+Shift+Enter`), префикс herdr пишется целиком как
@@ -941,7 +958,9 @@ getfacl -p /dev/hidraw0
 - У DEXP второй HID-интерфейс (consumer/vendor) может не подняться вовсе
   (`usbhid` -110/-71): клавиатура работает, вендорный канал/RGB недоступен,
   отдельного hidraw для него нет.
-- `keyd` в этом репозитории только шаблон; служба keyd не включается.
+- `devices/zelotes-c18` — единственная часть, которой нужны сеть и компилятор:
+  `--with-zelotes-c18` клонирует upstream, накладывает патч и собирает `c18ctl`.
+  Запись в мышь установщик не делает — это отдельный `sudo`-шаг с dry-run.
 - `apps-by-usage` считает только запуски из сетки «Приложения». Запуск с дока,
   из меню поиском или из терминала счётчик не увеличивает — так и задумано:
   сортировка отражает привычки именно в этом меню.
@@ -978,7 +997,7 @@ getfacl -p /dev/hidraw0
 ./install.sh --uninstall --with-terminal-keys    # плюс убрать сниппет и блоки клавиш терминала
 ./install.sh --uninstall --with-agent-terminals   # плюс убрать блок правила у агентов
 ./install.sh --uninstall --with-bar-icons        # плюс убрать записи значков бара
-./install.sh --uninstall --with-udev --with-keyd  # плюс системные файлы
+./install.sh --uninstall --with-udev --with-zelotes-c18  # плюс системные файлы и c18ctl
 ```
 
 `--uninstall` без флагов удаляет только `lang-auto`, user unit и

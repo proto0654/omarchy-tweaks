@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Проверка каталога devices: udev-правило, keyd-шаблон и наличие железа.
+# Проверка каталога devices: udev-правило и наличие интерфейсов железа.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 readonly SCRIPT_DIR
 readonly RULES="${SCRIPT_DIR}/udev/99-input-kit.rules"
-readonly KEYD_CONF="${SCRIPT_DIR}/keyd/zelotes-c18.conf"
 
 usage() {
   cat <<'EOF'
@@ -13,7 +12,6 @@ usage() {
 
 Проверяет:
   - синтаксис udev-правила и наличие uaccess для обоих устройств;
-  - синтаксис keyd-шаблона (keyd check, если keyd установлен) и нужные секции;
   - что ядро видит 3 интерфейса мыши Zelotes C-18 и 2 интерфейса
     клавиатуры DEXP First Blood.
 
@@ -54,7 +52,7 @@ warn() {
   printf 'ПРЕДУПРЕЖДЕНИЕ: %s\n' "$*" >&2
 }
 
-for file in "${RULES}" "${KEYD_CONF}"; do
+for file in "${RULES}"; do
   if [[ ! -f ${file} ]]; then
     fail "нет файла ${file}"
   fi
@@ -87,39 +85,6 @@ if [[ "$(grep -c 'TAG+="uaccess"' "${RULES}" || true)" -ne 2 ]]; then
   fail 'в udev-правиле должно быть ровно два TAG+="uaccess"'
 else
   ok "udev: uaccess для обоих устройств"
-fi
-
-# --- keyd ---------------------------------------------------------------
-
-if command -v keyd >/dev/null 2>&1; then
-  if keyd check "${KEYD_CONF}" >/dev/null 2>&1; then
-    ok "keyd check: шаблон корректен"
-  else
-    fail "keyd check не принял ${KEYD_CONF}"
-  fi
-else
-  warn "keyd не установлен, проверяю шаблон статически"
-  if ! awk '
-    /^\[ids\]$/ { in_ids = 1; next }
-    /^\[/ { in_ids = 0 }
-    in_ids && $0 == "12c9:2003" { found = 1 }
-    END { exit(found ? 0 : 1) }
-  ' "${KEYD_CONF}"; then
-    fail "в [ids] нет 12c9:2003"
-  fi
-  for section in 'main' 'zelotes-c18'; do
-    if ! grep -Fq "[${section}]" "${KEYD_CONF}"; then
-      fail "нет секции [${section}]"
-    fi
-  done
-  for binding in 'w = up' 's = down' 'a = left' 'd = right' 'layer(zelotes-c18)' 'macro('; do
-    if ! grep -Fq "${binding}" "${KEYD_CONF}"; then
-      fail "в шаблоне нет привязки «${binding}»"
-    fi
-  done
-  if [[ ${status} -eq 0 ]]; then
-    ok "keyd: шаблон содержит [ids], [main], [zelotes-c18] и примеры ремапа"
-  fi
 fi
 
 # --- железо -------------------------------------------------------------
