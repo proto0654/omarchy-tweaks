@@ -1,0 +1,59 @@
+diff --git a/src/PreviewPane.qml b/src/PreviewPane.qml
+index a89fe06..e4ed7d3 100644
+--- a/src/PreviewPane.qml
++++ b/src/PreviewPane.qml
+@@ -466,6 +466,30 @@ Rectangle {
+ 
+         Item { Layout.fillHeight: true }
+ 
++        // The path as text, as Copy Path in the right-click menu does it:
++        // for a shell, a chat, or anywhere else the path is what's wanted
++        // rather than the file.
++        PlainButton {
++            id: copyPathButton
++            objectName: "copyPathButton"
++            visible: !pane.inChooser && pane.hasItem && !pane.pluginItem
++            Layout.fillWidth: true
++            Layout.maximumWidth: pane.textWidth
++            Layout.alignment: Qt.AlignHCenter
++            // Close under the Open button rather than a column's space away:
++            // the two act on the same file.
++            Layout.bottomMargin: -Math.round(14 * theme.textScale)
++            implicitHeight: Math.max(Math.round(34 * theme.textScale), Math.ceil(implicitContentHeight) + 8)
++            // The keyboard stays on the files: Ctrl+Shift+C copies the path
++            // from anywhere, so this is for the mouse.
++            focusPolicy: Qt.NoFocus
++            text: qsTr("Copy Path")
++            onClicked: {
++                pane.folderPane.paneFileOps.yank([pane.item.path])
++                backend.showNotice(qsTr("Path copied."))
++            }
++        }
++
+         AbstractButton {
+             id: openButton
+             objectName: "openButton"
+diff --git a/src/i18n/en.json b/src/i18n/en.json
+index 06f1657..369c718 100644
+--- a/src/i18n/en.json
++++ b/src/i18n/en.json
+@@ -312,6 +312,7 @@
+   "Password": "Password",
+   "Paste": "Paste",
+   "Paste Into Folder": "Paste Into Folder",
++  "Path copied.": "Path copied.",
+   "Pause (K)": "Pause (K)",
+   "Permission was refused.": "Permission was refused.",
+   "Permissions": "Permissions",
+diff --git a/src/i18n/ru.json b/src/i18n/ru.json
+index a4224f6..c1516a8 100644
+--- a/src/i18n/ru.json
++++ b/src/i18n/ru.json
+@@ -348,6 +348,7 @@
+   "Password": "Пароль",
+   "Paste": "Вставить",
+   "Paste Into Folder": "Вставить в папку",
++  "Path copied.": "Путь скопирован.",
+   "Pause (K)": "Пауза (K)",
+   "Permission was refused.": "Отказано в доступе.",
+   "Permissions": "Права доступа",
