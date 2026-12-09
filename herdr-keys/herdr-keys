@@ -40,9 +40,6 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("focus_agent", "1..9"),
         ("toggle_sidebar", "сайдбар"),
     ]),
-    ("herdr", [
-        ("help", "справка"),
-    ]),
 ]
 
 MODS = {"ctrl": "Ctrl+", "alt": "Alt+", "super": "Super+", "cmd": "Super+"}
@@ -60,6 +57,18 @@ BOLD = "\033[1m"
 KEY = "\033[36m"
 RESET = "\033[0m"
 
+# Джойстик мыши: keyd (devices/keyd/zelotes-c18.conf) переводит W/S/A/D стика
+# в свободные F13..F16. В карте они живут отдельной секцией, а не третьей
+# комбинацией в строке действия: «^␣P / Alt+← / F15» в панель не влезает и
+# читается как три разных бинда одного действия.
+STICK = {"f13": "стик ↑", "f14": "стик ↓", "f15": "стик ←", "f16": "стик →"}
+STICK_PAIRS = [
+    ("previous_workspace", "f13", "спейс выше"),
+    ("next_workspace", "f14", "спейс ниже"),
+    ("previous_tab", "f15", "вкладка слева"),
+    ("next_tab", "f16", "вкладка справа"),
+]
+
 
 def human(chord: str, prefix: str) -> str:
     """prefix+shift+c -> ^␣Shift+C, alt+left -> Alt+←, ctrl+alt+left -> Ctrl+Alt+←.
@@ -68,6 +77,8 @@ def human(chord: str, prefix: str) -> str:
     а не как Alt и Ctrl.
     """
     parts = chord.split("+")
+    if chord.strip().lower() in STICK:
+        return ""  # джойстик показывается отдельной секцией
     shift = any(p.strip().lower() == "shift" for p in parts)
     is_prefix = parts[0].strip().lower() == "prefix"
     body = parts[1:] if is_prefix else parts
@@ -108,7 +119,8 @@ def all_chords(value) -> list[str]:
 
 def human_multi(value, prefix: str) -> str:
     """prefix+n / alt+right -> ^␣N / M-→: альтернативы через « / », не теряем их."""
-    return " / ".join(human(chord, prefix) for chord in all_chords(value))
+    shown = (human(chord, prefix) for chord in all_chords(value))
+    return " / ".join(h for h in shown if h)
 
 
 def collect(keys: dict, prefix: str) -> list[tuple[str, list[tuple[str, str]]]]:
@@ -140,6 +152,24 @@ def plugin_sections(keys: dict, prefix: str) -> list[tuple[str, list[tuple[str, 
         rows.append((chord, label))
     return [("плагины", rows)] if rows else []
 
+
+
+def stick_section(keys: dict, short: bool = False) -> list[tuple[str, list[tuple[str, str]]]]:
+    """Джойстик мыши (F13..F16) — только то, что реально прописано в config.toml.
+
+    В короткой карте консоли четыре строки не помещаются: там две сборные.
+    """
+    if short:
+        rows = []
+        if any(key in all_chords(keys.get(action)) for action, key, _ in STICK_PAIRS):
+            rows.append(("стик ↑↓←→", "спейсы / вкладки"))
+    else:
+        rows = []
+        if any(key in all_chords(keys.get(action)) for action, key, _ in STICK_PAIRS[:2]):
+            rows.append(("стик ↑↓", "спейс выше / ниже"))
+        if any(key in all_chords(keys.get(action)) for action, key, _ in STICK_PAIRS[2:]):
+            rows.append(("стик ←→", "вкладка влево / вправо"))
+    return [("джойстик мыши", rows)] if rows else []
 
 
 def hermes_voice_key() -> str:
@@ -241,11 +271,13 @@ def render(width: int, height: int, short: bool = False) -> str:
         # окно в консоли низкое (22 строки): оставляем клавиши herdr и плагины,
         # подсказки агентов и шелла остаются в полной карте (--once для попапа).
         # Порядок важности: агенты нужнее воркспейсов, а хвост обрезается.
-        sections = [s for s in sections if s[0] not in ("herdr", "воркспейсы")]
-        order = ["панели", "вкладки", "агенты"]
+        sections = [s for s in sections if s[0] not in ("herdr", "воркспейсы", "агенты")]
+        order = ["панели", "вкладки"]
         sections.sort(key=lambda s: order.index(s[0]) if s[0] in order else len(order))
     # copy mode — сразу после панелей: это то, что ищут чаще всего
     sections = sections[:1] + copy_mode_section(prefix, short) + sections[1:]
+    # джойстик мыши — рядом с copy mode: это второй способ листать спейсы/вкладки
+    sections = sections[:2] + stick_section(keys, short) + sections[2:]
     sections = sections + plugin_sections(keys, prefix)
     if not short:
         sections = sections + agent_sections(prefix) + [SHELL_SECTION]
@@ -271,9 +303,12 @@ def render(width: int, height: int, short: bool = False) -> str:
         "",
     )
     footer = [
-        f" {DIM}{rule}{RESET}",
         f" {DIM}вся справка{KEY} {prefix}+?{RESET}{DIM}  закрыть{KEY} {prefix}+X{RESET}",
     ]
+    # В короткой карте разделитель не рисуем: строки дороже линии — без него
+    # помещается «джойстик мыши».
+    if not short:
+        footer.insert(0, f" {DIM}{rule}{RESET}")
     if popup:
         footer.append(f" {DIM}попап карты{KEY} {popup}{RESET}")
     # панель не должна вылезать за низ: обрезаем по высоте и ставим многоточие

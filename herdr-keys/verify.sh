@@ -54,13 +54,14 @@ if [[ -f ${HERDR_CONFIG} ]]; then
   else
     say "OK   подписи не обрезаются в 64 знаках"
   fi
-  # так карта живёт в окне Quake-консоли: ~25 строк, без подсказок агентов
-  short="$(COLUMNS=64 LINES=26 "${ROOT_DIR}/herdr-keys" --once --short 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')"
+  # так карта живёт в окне Quake-консоли: 24 строки — реальная высота окна
+  # (stty -F /dev/pts/N size на живой панели даёт «24 103»), без агентов и шелла
+  short="$(COLUMNS=64 LINES=24 "${ROOT_DIR}/herdr-keys" --once --short 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g')"
   short_lines=$(grep -c '' <<<"${short}")
-  if ((short_lines <= 26)); then
-    say "OK   короткая карта влезает в 26 строк (${short_lines})"
+  if ((short_lines <= 24)); then
+    say "OK   короткая карта влезает в 24 строки (${short_lines})"
   else
-    say "FAIL короткая карта занимает ${short_lines} строк при лимите 26"
+    say "FAIL короткая карта занимает ${short_lines} строк при лимите 24"
     fail=1
   fi
   if grep -q '…' <<<"${short}"; then
