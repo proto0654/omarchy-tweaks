@@ -224,16 +224,15 @@ SHELL_SECTION = ("шелл / текст", [
     ("Ctrl+←/Ctrl+→", "по словам"),
     ("Ctrl+⌫ / Ctrl+Del", "удалить слово / вперёд"),
     ("Ctrl+Z / Alt+Z", "отмена / пауза"),
-    ("Alt+A", "строка → буфер"),
-    ("Alt+C", "хвост → буфер"),
-    ("Alt+X", "вырезать строку"),
+    ("Alt+A/C/X", "строка / хвост / вырезать"),
     ("Ctrl+A/Ctrl+E", "начало / конец"),
     ("Ctrl+U/Ctrl+K", "до / после"),
     ("Ctrl+W", "слово назад"),
     ("Ctrl+C", "прерывание"),
-    # text-conv в TUI: правит буфер приложения (Hermes CLI и bash), слово под курсом
-    ("Ctrl+F2", "раскладка (Hermes, bash)"),
-    ("Ctrl+F1", "регистр (Hermes, bash)"),
+    # text-conv в TUI: слово/выделение (Hermes CLI, bash) и весь ввод через herdr
+    ("Ctrl+F2", "раскладка слова (Hermes, bash)"),
+    ("Ctrl+F1", "регистр слова (Hermes, bash)"),
+    ("Ctrl+Shift+F1", "раскладка всего ввода (herdr)"),
 ])
 
 
@@ -249,7 +248,7 @@ def copy_mode_section(prefix: str, short: bool) -> list[tuple[str, list[tuple[st
         # только в буфере приложения, а не в её copy mode)
         rows = [
             (f"{prefix}+[", "copy mode: v → y"),
-            ("Ctrl+F2 / Ctrl+F1", "раскладка / регистр"),
+            ("Ctrl+Shift+F1 / F2 / F1", "весь ввод / слово / регистр"),
         ]
         return [("copy mode / текст", rows)]
     else:
