@@ -86,6 +86,16 @@ if [[ -f ${HERDR_CONFIG} ]]; then
       fail=1
     fi
   done
+  # полная карта с text-conv — только в 70-строчном окне: в 60 строках хвост
+  # с «шелл / текст» обрезается, поэтому смотрим narrow
+  for map_name in narrow short; do
+    if grep -q 'Ctrl+F2' <<<"${!map_name}" && grep -q 'Ctrl+F1' <<<"${!map_name}"; then
+      say "OK   в карте ${map_name} есть text-conv (Ctrl+F2 / Ctrl+F1)"
+    else
+      say "FAIL в карте ${map_name} нет text-conv (Ctrl+F2 / Ctrl+F1)"
+      fail=1
+    fi
+  done
   for agent in codex hermes opencode; do
     if grep -qx " ${agent}" <<<"${map}"; then
       say "OK   секция ${agent} в карте"

@@ -222,10 +222,8 @@ def agent_sections(prefix: str) -> list[tuple[str, list[tuple[str, str]]]]:
 
 SHELL_SECTION = ("шелл / текст", [
     ("Ctrl+←/Ctrl+→", "по словам"),
-    ("Ctrl+⌫", "удалить слово"),
-    ("Ctrl+Del", "удалить вперёд"),
-    ("Ctrl+Z", "отмена"),
-    ("Alt+Z", "приостановить"),
+    ("Ctrl+⌫ / Ctrl+Del", "удалить слово / вперёд"),
+    ("Ctrl+Z / Alt+Z", "отмена / пауза"),
     ("Alt+A", "строка → буфер"),
     ("Alt+C", "хвост → буфер"),
     ("Alt+X", "вырезать строку"),
@@ -233,6 +231,9 @@ SHELL_SECTION = ("шелл / текст", [
     ("Ctrl+U/Ctrl+K", "до / после"),
     ("Ctrl+W", "слово назад"),
     ("Ctrl+C", "прерывание"),
+    # text-conv в TUI: правит буфер приложения (Hermes CLI и bash), слово под курсом
+    ("Ctrl+F2", "раскладка (Hermes, bash)"),
+    ("Ctrl+F1", "регистр (Hermes, bash)"),
 ])
 
 
@@ -243,9 +244,14 @@ def copy_mode_section(prefix: str, short: bool) -> list[tuple[str, list[tuple[st
     счету, а в попапе карты помещается всё.
     """
     if short:
-        # консоль — 22 строки: copy mode ужимаем до одной строки, иначе
-        # перестают влезать «плагины» (проверка verify.sh держит 26 строк)
-        rows = [(f"{prefix}+[", "copy mode: v → y")]
+        # консоль — 24 строки: copy mode ужимаем до одной строки, иначе
+        # перестают влезать «плагины»; рядом — text-conv (та же правка текста,
+        # только в буфере приложения, а не в её copy mode)
+        rows = [
+            (f"{prefix}+[", "copy mode: v → y"),
+            ("Ctrl+F2 / Ctrl+F1", "раскладка / регистр"),
+        ]
+        return [("copy mode / текст", rows)]
     else:
         rows = [
             (f"{prefix}+[", "войти в copy mode"),
@@ -285,10 +291,11 @@ def render(width: int, height: int, short: bool = False) -> str:
 
     col = max((len(k) for _, rows in sections for k, _ in rows), default=4) + 2
     rule = "─" * (width - 2)
-    lines = [
-        f" {BOLD}клавиши herdr{RESET} {DIM}префикс {prefix}{RESET}",
-        f" {DIM}{rule}{RESET}",
-    ]
+    lines = [f" {BOLD}клавиши herdr{RESET} {DIM}префикс {prefix}{RESET}"]
+    # в короткой карте (окно консоли, 24 строки) линия-разделитель не нужна:
+    # место уходит на строку text-conv
+    if not short:
+        lines.append(f" {DIM}{rule}{RESET}")
     for section, rows in sections:
         lines.append(f" {DIM}{section}{RESET}")
         for chord, label in rows:
