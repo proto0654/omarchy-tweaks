@@ -232,7 +232,7 @@ SHELL_SECTION = ("шелл / текст", [
     # text-conv в TUI: слово/выделение (Hermes CLI, bash) и весь ввод через herdr
     ("Ctrl+F2", "раскладка слова (Hermes, bash)"),
     ("Ctrl+F1", "регистр слова (Hermes, bash)"),
-    ("Ctrl+Shift+F1", "раскладка всего ввода (herdr)"),
+    ("Ctrl+Shift+F1", "выделение / весь ввод (herdr)"),
 ])
 
 
