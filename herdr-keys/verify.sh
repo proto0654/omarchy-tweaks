@@ -89,16 +89,16 @@ if [[ -f ${HERDR_CONFIG} ]]; then
   # полная карта с text-conv — только в 70-строчном окне: в 60 строках хвост
   # с «шелл / текст» обрезается, поэтому смотрим narrow
   if grep -q 'Ctrl+F2' <<<"${narrow}" && grep -q 'Ctrl+F1' <<<"${narrow}" \
-     && grep -q 'Ctrl+Shift+F1' <<<"${narrow}"; then
-    say "OK   в карте narrow есть text-conv (Ctrl+Shift+F1 / Ctrl+F2 / Ctrl+F1)"
+     && grep -q 'Ctrl+Shift+F4' <<<"${narrow}"; then
+    say "OK   в карте narrow есть text-conv (Ctrl+Shift+F4 / Ctrl+F2 / Ctrl+F1)"
   else
-    say "FAIL в карте narrow нет text-conv (Ctrl+Shift+F1 / Ctrl+F2 / Ctrl+F1)"
+    say "FAIL в карте narrow нет text-conv (Ctrl+Shift+F4 / Ctrl+F2 / Ctrl+F1)"
     fail=1
   fi
-  if grep -q 'Ctrl+Shift+F1 / F2 / F1' <<<"${short}"; then
-    say "OK   в карте short есть text-conv (Ctrl+Shift+F1 / F2 / F1)"
+  if grep -q 'Ctrl+Shift+F4 / F2 / F1' <<<"${short}"; then
+    say "OK   в карте short есть text-conv (Ctrl+Shift+F4 / F2 / F1)"
   else
-    say "FAIL в карте short нет text-conv (Ctrl+Shift+F1 / F2 / F1)"
+    say "FAIL в карте short нет text-conv (Ctrl+Shift+F4 / F2 / F1)"
     fail=1
   fi
   for agent in codex hermes opencode; do

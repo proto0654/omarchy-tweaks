@@ -232,7 +232,7 @@ SHELL_SECTION = ("шелл / текст", [
     # text-conv в TUI: слово/выделение (Hermes CLI, bash) и весь ввод через herdr
     ("Ctrl+F2", "раскладка слова (Hermes, bash)"),
     ("Ctrl+F1", "регистр слова (Hermes, bash)"),
-    ("Ctrl+Shift+F1", "выделение / весь ввод (herdr)"),
+    ("Ctrl+Shift+F4", "выделение / весь ввод (herdr)"),
 ])
 
 
@@ -248,7 +248,7 @@ def copy_mode_section(prefix: str, short: bool) -> list[tuple[str, list[tuple[st
         # только в буфере приложения, а не в её copy mode)
         rows = [
             (f"{prefix}+[", "copy mode: v → y"),
-            ("Ctrl+Shift+F1 / F2 / F1", "весь ввод / слово / регистр"),
+            ("Ctrl+Shift+F4 / F2 / F1", "весь ввод / слово / регистр"),
         ]
         return [("copy mode / текст", rows)]
     else:
