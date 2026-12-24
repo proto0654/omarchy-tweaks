@@ -50,6 +50,18 @@ else
   warn "GDK_SCALE не задан: окно мини-апки будет вдвое крупнее"
 fi
 
+if command -v pacman >/dev/null 2>&1 && pacman -Q gst-plugins-good >/dev/null 2>&1; then
+  ok "gst-plugins-good установлен (autoaudiosink для WebKitGTK)"
+else
+  bad "нет gst-plugins-good: вебвью Telegram упадёт на звуке/видео (autoaudiosink not found)"
+fi
+
+if command -v gst-inspect-1.0 >/dev/null 2>&1 && gst-inspect-1.0 autoaudiosink >/dev/null 2>&1; then
+  ok "GStreamer находит autoaudiosink"
+else
+  bad "GStreamer не находит autoaudiosink"
+fi
+
 pid=$(pgrep -x Telegram | head -1 || true)
 if [[ -n ${pid} ]]; then
   env_dump=$(tr '\0' '\n' <"/proc/$pid/environ" 2>/dev/null || true)
@@ -68,10 +80,10 @@ else
 fi
 
 if command -v coredumpctl >/dev/null 2>&1; then
-  if coredumpctl list --since '1 day ago' 2>/dev/null | grep -q '/usr/bin/Telegram'; then
-    warn "за сутки есть core dump Telegram: coredumpctl list | grep Telegram"
+  if coredumpctl list --since '1 day ago' 2>/dev/null | grep -qE '/usr/bin/Telegram$|/usr/lib/webkit2gtk-4\.1/WebKitWebProcess'; then
+    warn "за сутки есть core dump Telegram/WebKitWebProcess: coredumpctl list | grep -E 'Telegram|WebKitWebProcess'"
   else
-    ok "за сутки Telegram не падал"
+    ok "за сутки Telegram и WebKitWebProcess не падали"
   fi
 fi
 

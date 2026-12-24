@@ -1,8 +1,10 @@
 #!/bin/bash
 
-# telegram-webview: мини-апки Telegram открываются и нормально рисуются.
+# telegram-webview: мини-апки Telegram открываются, нормально рисуются и не роняют
+# вебвью на звуке/видео.
 #
-# Ставит два файла:
+# Ставит gst-plugins-good (autoaudiosink для WebKitGTK: без него WebKitWebProcess
+# абортится на звуке/видео в мини-апке) и два файла:
 #   ~/.config/environment.d/90-webkit-dmabuf.conf  — для всех WebKitGTK-приложений
 #   ~/.config/systemd/user/dbus-:1.1-org.telegram.desktop@.service.d/telegram-webview.conf
 #                                                    — только для юнита Telegram
@@ -28,9 +30,11 @@ Usage: ./install.sh [--dry-run] [--no-restart] [--uninstall]
   --dry-run     показать, что будет сделано, ничего не меняя
   --no-restart  не перезапускать Telegram в конце
   --uninstall   удалить оба файла и снять переменную из окружения systemd
+                (gst-plugins-good не удаляется — им пользуются и другие приложения)
 
-Что ставится: два конфига (environment.d для всех WebKitGTK-приложений и
-drop-in для юнита Telegram) — см. README, раздел «telegram-webview».
+Что ставится: gst-plugins-good (если его нет) и два конфига (environment.d для
+всех WebKitGTK-приложений и drop-in для юнита Telegram) — см. README, раздел
+«telegram-webview».
 USAGE
 }
 
@@ -80,6 +84,23 @@ start_telegram() {
     org.freedesktop.DBus StartServiceByName su org.telegram.desktop 0
 }
 
+ensure_gst_good() {
+  if command -v pacman >/dev/null 2>&1 && pacman -Q gst-plugins-good >/dev/null 2>&1; then
+    printf '  gst-plugins-good уже установлен\n'
+    return 0
+  fi
+  if [[ $DRY_RUN == 1 ]]; then
+    printf '  + sudo pacman -S --needed --noconfirm gst-plugins-good\n'
+    return 0
+  fi
+  printf '  ставлю gst-plugins-good (autoaudiosink для WebKitGTK)\n'
+  if command -v sudo >/dev/null 2>&1; then
+    sudo pacman -S --needed --noconfirm gst-plugins-good
+  else
+    pacman -S --needed --noconfirm gst-plugins-good
+  fi
+}
+
 if [[ $UNINSTALL == 1 ]]; then
   printf 'Удаляю telegram-webview\n'
   stop_telegram
@@ -90,11 +111,12 @@ if [[ $UNINSTALL == 1 ]]; then
   if [[ $NO_RESTART == 0 ]]; then
     start_telegram
   fi
-  printf 'Готово\n'
+  printf 'Готово (gst-plugins-good оставлен: им пользуются и другие WebKitGTK-приложения)\n'
   exit 0
 fi
 
 printf 'Устанавливаю telegram-webview\n'
+ensure_gst_good
 run install -Dm644 "$HERE/90-webkit-dmabuf.conf" "$ENV_FILE"
 run install -Dm644 "$HERE/dropin.conf" "$UNIT_FILE"
 

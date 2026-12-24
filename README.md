@@ -18,7 +18,7 @@
 | `devices/` | udev и документация по обеим устройствам | правило udev, docs |
 | `devices/zelotes-c18/` | раскладка кнопок мыши C-18 в её прошивке: стик → F13..F16, без демона | `~/.local/bin/c18ctl` (сборка из upstream + патч `button-table`) |
 | `apps-by-usage/` | сетка «Приложения» в стартовом меню: сортировка по частоте запусков | клон плагина `omarchy.dock` + два патча |
-| `telegram-webview/` | мини-апки Telegram: убрать краш вебвью на Wayland+NVIDIA | systemd drop-in юнита Telegram + `environment.d` |
+| `telegram-webview/` | мини-апки Telegram: убрать краш вебвью на Wayland+NVIDIA и краш WebKitGTK без `autoaudiosink` | `gst-plugins-good` + systemd drop-in юнита Telegram + `environment.d` |
 | `voice-duck/` | пауза видео в Chrome (YouTube/VK) на время голосовой диктовки | `~/.local/bin/voice-duck`, user unit; переключатель в настройках Hermes |
 | `herdr-keys/` | карта горячих клавиш herdr на виду: панель справа или попап | `~/.local/bin/herdr-keys`, строки для `~/.config/herdr/config.toml` |
 | `herdr-agent-detection/` | состояние агентов в herdr по экрану панели: «работает / ждёт ответа» вместо вечного «простоя» | локальный манифест `~/.config/herdr/agent-detection/hermes.toml` |
@@ -32,7 +32,8 @@
 Всё написано на python3 (stdlib) и bash. Внешние зависимости: `hyprctl`
 (есть в Hyprland); для части `zelotes-c18` — `gcc` и `libusb`, для сборки
 `c18ctl` нужен клон upstream-репозитория; для `folio-copy-path` — `git`,
-`cmake` и qt6 из Omarchy, плюс клон Folio с GitHub и сборка (~2,5 минуты).
+`cmake` и qt6 из Omarchy, плюс клон Folio с GitHub и сборка (~2,5 минуты); для
+`telegram-webview` — `pacman` и `sudo` (доустановка `gst-plugins-good`).
 В `/usr/share/omarchy/` ничего не пишется.
 
 ## Быстрая установка
@@ -47,7 +48,7 @@ cd ~/Work/omarchy-tweaks
 ./install.sh --with-udev      # правило udev для hidraw (sudo)
 ./install.sh --with-zelotes-c18  # c18ctl: раскладка кнопок мыши в прошивку (gcc, libusb, сеть)
 ./install.sh --with-apps      # сортировка «Приложений» по частоте (клон дока)
-./install.sh --with-telegram  # починить мини-апки Telegram (Wayland + NVIDIA)
+./install.sh --with-telegram  # починить мини-апки Telegram (Wayland + NVIDIA; ставит gst-plugins-good)
 ./install.sh --with-voice-duck  # пауза видео в Chrome на время диктовки
 ./install.sh --with-herdr-keys  # карта горячих клавиш herdr на виду
 ./install.sh --with-herdr-detection  # состояние агентов herdr по экрану панели (Hermes)
@@ -142,9 +143,10 @@ bash folio-copy-path/verify.sh
 - `apps-by-usage`: клон плагина на месте, оба патча наложены, в манифесте есть
   kind `menu`, клон включён, стоковый `omarchy.dock` выключен. С `-v` печатает
   верх журнала запусков.
-- `telegram-webview`: оба конфига на месте, у живого Telegram в окружении есть
+- `telegram-webview`: оба конфига на месте, `gst-plugins-good` установлен и
+  `gst-inspect-1.0` находит `autoaudiosink`, у живого Telegram в окружении есть
   `__EGL_VENDOR_LIBRARY_FILENAMES` (Mesa) и нет `WEBKIT_DISABLE_DMABUF_RENDERER`,
-  за сутки нет core dump Telegram.
+  за сутки нет core dump Telegram/WebKitWebProcess.
 - `herdr-agent-detection`: установленный манифест совпадает с репозиторием, живой
   herdr берёт его как `local override`, и там, где экран панели показывает идущий
   ход, `herdr agent explain` отвечает `working`/`blocked` (а не fallback `idle`);
@@ -379,9 +381,11 @@ omarchy plugin remove ${USER}.dock
 ## 5. telegram-webview
 
 Задача: мини-апки Telegram не открывались — окно умирало, а следом падала вся
-телега.
+телега; отдельно вебвью падало с SIGABRT, когда в мини-апке появлялся
+звук или видео.
 
-Причина в трёх слоях, и лечится она не в Telegram:
+Причина в трёх слоях (рендерер), плюс отдельная причина (GStreamer), и лечится
+она не в Telegram:
 
 - мини-апки на Linux tdesktop рисует через WebKitGTK (`webkit2gtk-4.1`), а не
   через Qt WebEngine;
@@ -394,18 +398,44 @@ omarchy plugin remove ${USER}.dock
   перерисовались (наведение мышью), остальное остаётся прозрачным. Окно
   мини-апки у tdesktop как раз прозрачное и без рамки.
 
-Что делает эта часть: DMA-BUF **не** отключает (это и есть источник артефактов),
-а уводит EGL вебвью на Mesa (Intel iGPU), где DMA-BUF работает. Ставятся два
-файла:
+Вторая причина — отсутствие `gst-plugins-good`. `webkit2gtk-4.1` в Arch не
+тянет его как зависимость, и в базовом наборе Omarchy пакета нет. Когда
+мини-апка просит звук/видео, WebKit в
+`MediaPlayerPrivateGStreamer::createAudioSink()` не находит `autoaudiosink` и
+падает на `RELEASE_ASSERT(audioSink)`. В журнале перед `SIGABRT`:
 
-| Файл | Что задаёт |
+```text
+GStreamer element autoaudiosink not found. Please install it
+WebKitWebProcess[PID]: invalid (NULL) pointer instance
+WebKitWebProcess[PID]: g_signal_connect_data: assertion 'G_TYPE_CHECK_INSTANCE (instance)' failed
+```
+
+Это известная проблема WebKitGTK/Arch, а не Telegram:
+
+- WebKit bug 226081 «WebProcess crashes when certain elements are missing» —
+  <https://bugs.webkit.org/show_bug.cgi?id=226081>;
+- инструкции Wails/Tauri для Linux: при `autoaudiosink not found` поставить
+  `gst-plugins-good` — <https://v2.wails.io/docs/next/guides/linux/>;
+- отчёты Arch/Omarchy с тем же `WebKitWebProcess` + `autoaudiosink`:
+  <https://github.com/block/buzz/issues/5309> и
+  <https://github.com/block/buzz/issues/2560>.
+
+`autoaudiosink` поставляет `/usr/lib/gstreamer-1.0/libgstautodetect.so` из
+`gst-plugins-good`.
+
+Что делает эта часть: ставит `gst-plugins-good` (если его нет), DMA-BUF **не**
+отключает (это и есть источник артефактов), а уводит EGL вебвью на Mesa (Intel
+iGPU), где DMA-BUF работает. Ставятся два файла и пакет:
+
+| Пакет / файл | Что задаёт |
 |---|---|
+| `gst-plugins-good` | `autoaudiosink` для WebKitGTK: без него `WebKitWebProcess` абортится на звуке/видео |
 | `~/.config/systemd/user/dbus-:1.1-org.telegram.desktop@.service.d/telegram-webview.conf` | только юниту Telegram: `GDK_SCALE=1`, `__EGL_VENDOR_LIBRARY_FILENAMES=…/50_mesa.json`, снятие `WEBKIT_DISABLE_DMABUF_RENDERER` и `WEBKIT_DISABLE_COMPOSITING_MODE` |
 | `~/.config/environment.d/90-webkit-dmabuf.conf` | всем прочим WebKitGTK-приложениям: `WEBKIT_DISABLE_DMABUF_RENDERER=1` (без неё они падают с тем же `Error 71`) |
 
 ```bash
-bash telegram-webview/install.sh      # оба файла + перезапуск Telegram
-bash telegram-webview/verify.sh       # файлы, окружение живого клиента, свежие краши
+bash telegram-webview/install.sh      # gst-plugins-good + оба файла + перезапуск Telegram
+bash telegram-webview/verify.sh       # пакет/autoaudiosink, файлы, окружение живого клиента, краши
 ```
 
 Проверять руками: открыть любую мини-апку (Zarub/Wallet) и поводить мышкой —
@@ -422,6 +452,8 @@ bash telegram-webview/verify.sh       # файлы, окружение живо�
   `https://archive.archlinux.org/packages/w/webkit2gtk-4.1/`.
 - `GDK_SCALE=1` в drop-in ставится потому, что у GTK в сессии `GDK_SCALE=2`, и
   иначе окно мини-апки открывается вдвое крупнее.
+- `--uninstall` не удаляет `gst-plugins-good`: это системная библиотека для всех
+  WebKitGTK-приложений, а не файл твика.
 
 ## 6. voice-duck
 

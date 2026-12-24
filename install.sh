@@ -25,7 +25,8 @@ usage() {
                    пишется в её прошивку (нужны gcc, libusb, сеть)
   --with-apps      поставить apps-by-usage: клон плагина дока, в котором
                    сетка «Приложения» отсортирована по частоте запусков
-  --with-telegram  починить мини-апки Telegram на Wayland+NVIDIA: drop-in для
+  --with-telegram  починить мини-апки Telegram на Wayland+NVIDIA и краш вебвью
+                   без звукового GStreamer-плагина: gst-plugins-good, drop-in для
                    юнита Telegram + environment.d для прочих WebKitGTK-приложений
   --with-voice-duck  ставить voice-duck: пауза видео в Chrome на время голосовой
                    диктовки (бинарь + user unit; нужны патчи Hermes 0009/0010)
